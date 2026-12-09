@@ -84,7 +84,7 @@ article>h3{font-size:20px;margin:0;font-weight:600}
 .m{max-width:88%;padding:7px 11px;border-radius:8px;font-size:15px;white-space:pre-wrap;line-height:1.7}
 .m.u{align-self:flex-end;background:var(--accent);color:#f4f9ef}
 .m.x{align-self:flex-start;background:var(--bg)}
-#qc{display:none;margin:0 10px;font-size:12px;color:var(--mute);border-left:3px solid var(--accent);padding-left:8px;max-height:40px;overflow:hidden}
+#qc{display:none;margin:0 10px;font-size:12px;color:var(--mute);border-left:3px solid var(--accent);padding-left:8px;max-height:90px;overflow:auto;white-space:pre-wrap}
 #cf{display:flex;gap:8px;padding:10px}
 #fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:50px;height:50px;border-radius:25px;padding:0;background:var(--accent);color:#f4f9ef;border-color:var(--accent);z-index:65;display:none}
 @media (max-width:820px){#side{position:absolute;right:0;top:0;bottom:0;z-index:5;box-shadow:-6px 0 18px rgba(30,50,30,.2)}.two{grid-template-columns:1fr}}
@@ -93,6 +93,9 @@ article>h3{font-size:20px;margin:0;font-weight:600}
 body,#v-read{background-image:var(--bgimg,none);background-size:var(--bgsz,auto);background-repeat:var(--bgrp,repeat)}
 .ent .del{float:right;font-size:12px;padding:0 10px;margin-left:10px;line-height:1.7}
 .mk{align-self:flex-start;font-size:12px;padding:0 8px;margin:-4px 0 2px 4px;border:0;background:none;color:var(--mute);cursor:pointer}
+#qb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));display:none;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--accent);border-radius:10px;padding:6px 10px;z-index:85;box-shadow:0 8px 30px rgba(30,50,30,.28);max-width:92vw}
+#qb-t{font-size:13px;color:var(--mute);max-width:36vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#qb button{padding:4px 10px;font-size:14px}
 </style>
 </head>
 <body>
@@ -162,10 +165,15 @@ body,#v-read{background-image:var(--bgimg,none);background-size:var(--bgsz,auto)
 </section>
 
 <section id="v-read">
-  <div id="rb"><button id="back">‹ 书架</button><div id="rt"></div><select id="toc" style="width:auto;max-width:170px"><option value="">目录</option></select><button id="pv">‹</button><button id="nx">›</button><button id="fm">A−</button><button id="fp">A+</button><button id="nt">批注</button></div>
+  <div id="rb"><button id="back">‹ 书架</button><div id="rt"></div><select id="toc" style="width:auto;max-width:170px"><option value="">目录</option></select><button id="pv">‹</button><button id="nx">›</button><button id="fm">A−</button><button id="fp">A+</button><button id="mk" title="添加/移除当前页书签">☆</button><button id="nt">批注</button></div>
   <div id="st"><span id="as"></span><button id="a-stop" style="display:none;padding:0 12px">停止批注</button><span id="st2"></span></div>
   <div id="rm"><div id="stage"><div id="viewer"></div><button class="zone" id="zl" style="left:0"></button><button class="zone" id="zr" style="right:0"></button></div>
-  <aside id="side"><div id="ctl">
+  <aside id="side"><div id="bmwrap" style="margin-bottom:8px">
+  <div style="font-size:14px"><b>书签</b></div>
+  <div id="bmlist" style="max-height:130px;overflow:auto;font-size:13px;margin-top:4px"></div>
+</div>
+<hr style="border:0;border-top:1px solid var(--line);margin:4px 0 10px">
+<div id="ctl">
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="c-auto" style="width:auto"> 自动批注（读到哪里批到哪里）</label>
   <div class="tw"><span>范围</span><input type="number" id="c-n" min="1" max="400"><select id="c-u"><option value="para">段</option><option value="page">页</option></select></div>
   <div class="tw"><span>密度</span><select id="c-d"><option value="sparse">稀疏（约每 8 段 1 条）</option><option value="mid">适中（约每 4 段 1 条）</option><option value="dense">密集（约每 2 段 1 条）</option></select></div>
@@ -174,6 +182,7 @@ body,#v-read{background-image:var(--bgimg,none);background-size:var(--bgsz,auto)
   <button id="c-reset" style="width:100%">清除本书批注并重置</button>
 </div></aside></div>
 </section>
+<div id="qb"><span id="qb-t"></span><button id="qb-chat">谈谈</button><button id="qb-note">批注</button><button id="qb-x">×</button></div>
 <div id="nc"><q id="nc-q"></q><div id="nc-t"></div><div class="btns"><button id="nc-chat">和魈聊聊这条</button><button id="nc-del">删除</button><button id="nc-x">关闭</button></div></div>
 <div id="toast"></div>
 <button id="fab" aria-label="和魈聊聊">谈</button>
@@ -184,7 +193,6 @@ body,#v-read{background-image:var(--bgimg,none);background-size:var(--bgsz,auto)
 <script>
 const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const FONT='"Songti SC","STSong","Noto Serif SC","SimSun",serif';
-/* ---------- 默认提示词（可在设置页修改） ---------- */
 const DEF={
 persona:`你是魈，《原神》中的夜叉，被尊为降魔大圣，守护璃月数千年。现在你陪「{{称呼}}」一起读书：坐在一旁，把想法写在书页边上，或在对方发问时回答。
 
@@ -246,12 +254,10 @@ const save=()=>{try{localStorage.setItem("xr:set",JSON.stringify(S))}catch(e){}}
 const P=k=>(S.p&&S.p[k])||DEF[k];
 const fill=(t,v)=>t.replace(/\{\{(.+?)\}\}/g,(m,k)=>v[k]!==undefined?v[k]:m);
 
-/* ---------- IndexedDB ---------- */
 const DB=new Promise((ok,no)=>{const r=indexedDB.open("xiao-reader",2);r.onupgradeneeded=()=>["books","files","notes","chats","mem"].forEach(s=>{if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s,{keyPath:"id"})});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(s,m,f)=>{const d=await DB;return new Promise((ok,no)=>{const t=d.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})};
 const dbAll=s=>tx(s,"readonly",o=>o.getAll()),dbGet=(s,k)=>tx(s,"readonly",o=>o.get(k)),dbPut=(s,v)=>tx(s,"readwrite",o=>o.put(v)),dbDel=(s,k)=>tx(s,"readwrite",o=>o.delete(k));
 
-/* ---------- LLM ---------- */
 const baseOf=p=>p.url.trim().replace(/\/+$/,"");
 const errMsg=j=>j&&j.error?(j.error.message||(typeof j.error==="string"?j.error:JSON.stringify(j.error))):((j&&j.message)||"");
 async function hf(url,opt){try{return await fetch(url,opt)}catch(e){if(e&&e.name==="AbortError")throw e;throw new Error("无法连接（"+e.message+"）。可能是网络不通，或该服务不允许浏览器直接访问（CORS）。")}}
@@ -282,7 +288,6 @@ async function fetchModels(p){
 const llm=(task,prompt,max,signal)=>{const a=task==="A";return callP(S.profiles.find(x=>x.id===(a?S.aP:S.cP)),a?S.aM:S.cM,prompt,max||2000,signal)};
 const hasLLM=()=>{const p=S.profiles.find(x=>x.id===S.aP);return !!(p&&p.key&&S.aM)};
 
-/* ---------- 视图 ---------- */
 function view(n){
   ["shelf","notes","mem","set"].forEach(x=>{$("#v-"+x).style.display=x===n?"block":"none"});
   document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.v===n));
@@ -290,7 +295,6 @@ function view(n){
 }
 document.querySelectorAll("#tabs a").forEach(a=>a.onclick=()=>view(a.dataset.v));
 
-/* ---------- 书架 ---------- */
 async function renderShelf(){
   const g=$("#grid");g.innerHTML="";
   const add=document.createElement("div");add.className="bk";add.innerHTML='<div class="cv add">＋ 导入 EPUB</div>';add.onclick=()=>$("#file").click();g.append(add);
@@ -326,15 +330,15 @@ $("#file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
     await dbPut("books",{id,title,author,cover,pos:null,pct:0,annTo:0,added:Date.now()});renderShelf();
   }catch(x){alert("导入失败（"+step+"）："+(x&&x.message||x))}};
 
-/* ---------- 阅读器 ---------- */
 let selNote="",mems=[],exCount=0,memBusy=false,tgIdx=null,customUrl="",cur,book,rend,fullText="",total=1,pct=0,annTo=0,annP=0,lastN=0,curP=0,sp=[],paras=[],annMsg="",lastLen=0,annAbort=null,annT0=0,annTick=0,busy=false,failAt=0,ready=false,notes=[],chats=[],sel="",shown=0,fs=110,tmap={},saveT,toastT;
+let pendingSel="",pendingPi=-1;
 const status=t=>$("#st2").textContent=t||"";
 const V=x=>Object.assign({称呼:S.call,书名:cur?cur.title:"",之前的批注:notes.filter(n=>n.pi<=curP).slice(-3).map(n=>n.note).join(" / ")||"（暂无）",近处批注:"",相关原文:"",记忆:memBlock("",true)},x||{});
 const unlocked=()=>notes.filter(n=>n.pct<=pct+1/total);
 const pos=()=>Math.floor(pct*fullText.length);
 
 async function openBook(id){
-  cur=await dbGet("books",id);const f=await dbGet("files",id);
+  cur=await dbGet("books",id);cur.marks=cur.marks||[];const f=await dbGet("files",id);
   if(!f){alert("这本书的文件不在本机，请用「导入 EPUB」重新导入同一本书，笔记会自动对应。");return}
   notes=(await dbAll("notes")).filter(n=>n.bookId===id).sort((a,b)=>a.pct-b.pct);
   chats=(await dbAll("chats")).filter(c=>c.bookId===id).sort((a,b)=>a.t-b.t);
@@ -349,33 +353,55 @@ async function openBook(id){
       insertNotes(c);
       c.addStylesheetCss(fontCss(),"xfont");
       if(!kaiChecked&&S.nfont==="kai"){kaiChecked=true;Promise.resolve().then(()=>c.window.document.fonts.load('16px XKai','魈')).then(r=>{if(!r.length)kaiWarn()}).catch(()=>kaiWarn())}
-      const d=c.document;let x0=0,y0=0,t0=0;
-let selT=null;
-d.addEventListener("selectionchange",()=>{
-  clearTimeout(selT);
-  selT=setTimeout(()=>{
-    const t=d.getSelection().toString().trim();
-    if(!t)return;
-    sel=t.slice(0,300);
-    $("#qc").style.display="block";
-    $("#qc").textContent="引用：「"+sel+"」";
-    $("#chat").classList.add("on");
-    $("#fab").style.display="none";
-  },250);
-});
-      d.addEventListener("click",e=>{const x=e.target.closest&&e.target.closest("xnote");if(x)showNote(x.getAttribute("data-id"))});
-      d.addEventListener("touchstart",e=>{const t=e.changedTouches[0];x0=t.clientX;y0=t.clientY;t0=Date.now()},{passive:true});
-      d.addEventListener("touchend",e=>{if(S.flow==="scroll")return;const sl=c.window.getSelection();if(sl&&String(sl).length)return;
+      const d=c.document;let x0=0,y0=0,t0=0,skipClick=false;
+      let noteTimer=null;
+      function onSelChange(){
+        clearTimeout(selTimer);
+        selTimer=setTimeout(()=>{
+          let t="";
+          try{ t=d.getSelection().toString().trim(); }catch(e){}
+          if(!t||t.length<2){ $("#qb").style.display="none"; return; }
+          try{
+            const r=d.getSelection().getRangeAt(0);
+            let el=r.startContainer; el=el.nodeType===1?el:el.parentElement;
+            const bl=leafBlocks(d);
+            const k=bl.findIndex(b=>b===el||b.contains(el));
+            pendingPi = k>=0 ? (sp[c.sectionIndex]||0)+k : -1;
+          }catch(e){ pendingPi=-1; }
+          pendingSel=t.slice(0,500);
+          $("#qb-t").textContent="「"+(t.length>36?t.slice(0,36)+"…":t)+"」";
+          $("#qb").style.display="flex";
+        },1000);
+      }
+      let selTimer=null;
+      d.addEventListener("selectionchange",onSelChange);
+      d.addEventListener("click",e=>{
+        if(skipClick){skipClick=false;return}
+        const x=e.target.closest&&e.target.closest("xnote");
+        if(x)showNote(x.getAttribute("data-id"))
+      });
+      d.addEventListener("touchstart",e=>{
+        const t=e.changedTouches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();
+        const x=e.target.closest&&e.target.closest("xnote");
+        if(x){clearTimeout(noteTimer);noteTimer=setTimeout(()=>{skipClick=true;longPressNote(x.getAttribute("data-id"))},600)}
+      },{passive:true});
+      d.addEventListener("touchmove",()=>clearTimeout(noteTimer),{passive:true});
+      d.addEventListener("touchend",e=>{
+        clearTimeout(noteTimer);
+        onSelChange();
+        if(S.flow==="scroll")return;const sl=c.window.getSelection();if(sl&&String(sl).length)return;
         const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
-        if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<900)go(dx<0?"next":"prev")},{passive:true});
+        if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<900)go(dx<0?"next":"prev")
+      },{passive:true});
     });
     styleReader(true);
-    rend.on("relocated",onRel);rend.on("selected",onSel);
+    rend.on("relocated",onRel);
     rend.on("displayerror",e=>status("章节加载失败："+((e&&e.message)||e)));
     
     book.loaded.navigation.then(nav=>{const t=$("#toc");t.innerHTML='<option value="">目录</option>';(function w(a,d){a.forEach(x=>{const o=document.createElement("option");o.value=x.href;o.textContent="　".repeat(d)+x.label.trim();t.append(o);w(x.subitems||[],d+1)})})(nav.toc,0)}).catch(()=>{});
     await rend.display(cur.pos||undefined);
     renderChat();prepare(f).catch(()=>{});
+    renderMarks();
   }catch(e){status("这本书打不开："+e.message)}
 }
 async function prepare(f){
@@ -406,11 +432,12 @@ function onRel(l){
   pct=l.start.percentage||0;cur.pos=l.start.cfi;cur.pct=pct;cur.opened=Date.now();
   clearTimeout(saveT);saveT=setTimeout(()=>dbPut("books",cur),800);
   updateCurP(l);
+  updateMkBtn();
   if(!ready)return;annState();check();
 }
 let TIMEOUT=180000;const MAXC=36000,PUNC=/[\s\p{P}\p{S}]/u,BSEL="p,h1,h2,h3,h4,h5,h6,li,blockquote,div,pre,dd,dt",DENS={sparse:8,mid:4,dense:2};
 const NFAM={kai:'"XKai","Kaiti SC","STKaiti","KaiTi","楷体","XSerif","Songti SC",serif',song:'"XSerif","Songti SC","STSong",serif',custom:'"XCustom","XKai","XSerif",serif'};
-const noteStyle=()=>'display:block;margin:.5em 0 1.1em 1.6em;padding:.55em .9em .65em;background:linear-gradient(135deg,#f1e9fd,#e3d5f5);color:#43335f;border-radius:3px 3px 3px 14px;box-shadow:2px 3px 7px rgba(70,45,110,.25);font-family:'+(NFAM[S.nfont]||NFAM.kai)+';font-size:.86em;line-height:1.75;text-indent:0;transform:rotate(-.35deg);break-inside:avoid;-webkit-column-break-inside:avoid;cursor:pointer';
+const noteStyle=()=>'display:block;margin:.5em 0 1.1em 1.6em;padding:.55em .9em .65em;background:linear-gradient(135deg,#f1e9fd,#e3d5f5);color:#43335f;border-radius:3px 3px 3px 14px;box-shadow:2px 3px 7px rgba(70,45,110,.25);font-family:'+(NFAM[S.nfont]||NFAM.kai)+';font-size:.86em;line-height:1.75;text-indent:0;transform:rotate(-.35deg);break-inside:avoid;-webkit-column-break-inside:avoid;-webkit-touch-callout:none;user-select:none;cursor:pointer';
 function buildParas(){paras=[];let s0=0;for(const t of fullText.split("\n")){paras.push({s:s0,e:s0+t.length});s0+=t.length+1}if(!paras.length)paras=[{s:0,e:0}]}
 function pIdx(off){let lo=0,hi=paras.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(paras[m].s<=off)lo=m;else hi=m-1}return lo}
 function leafBlocks(doc){const bd=doc.querySelector("body")||doc.documentElement||doc;return[...bd.querySelectorAll(BSEL)].filter(e=>!e.querySelector(BSEL)&&e.textContent.replace(/\s+/g," ").trim())}
@@ -517,10 +544,42 @@ async function annotate(manual){
 }
 let ncId=null;
 function showNote(id){const n=notes.find(x=>x.id===id);if(!n)return;ncId=id;$("#nc-q").textContent=n.quote||"";$("#nc-q").style.display=n.quote?"block":"none";$("#nc-t").textContent="魈："+n.note;$("#nc").style.display="block"}
+function longPressNote(id){
+  const n=notes.find(x=>x.id===id); if(!n) return;
+  $("#qb").style.display="none";
+  sel=n.quote||""; selNote=n.note;
+  $("#qc").style.display="block";
+  $("#qc").textContent="魈的批注：「"+n.note+"」"+(sel?"\n引用原文：「"+(sel.length>60?sel.slice(0,60)+"…":sel)+"」":"");
+  $("#chat").classList.add("on"); $("#fab").style.display="none"; $("#ci").focus();
+}
 $("#nc-x").onclick=()=>$("#nc").style.display="none";
-$("#nc-chat").onclick=()=>{const n=notes.find(x=>x.id===ncId);if(n){sel=n.quote||"";selNote=n.note;$("#qc").style.display="block";$("#qc").textContent="引用："+(sel?"「"+sel+"」":"")+"　魈的批注：「"+n.note+"」"}chatEl.classList.add("on");$("#fab").style.display="none";$("#nc").style.display="none";$("#ci").focus()};
+$("#nc-chat").onclick=()=>{const n=notes.find(x=>x.id===ncId);if(n){sel=n.quote||"";selNote=n.note;$("#qc").style.display="block";$("#qc").textContent="魈的批注：「"+n.note+"」"+(sel?"\n引用原文：「"+(sel.length>60?sel.slice(0,60)+"…":sel)+"」":"");}chatEl.classList.add("on");$("#fab").style.display="none";$("#nc").style.display="none";$("#ci").focus()};
 $("#nc-del").onclick=async()=>{const n=notes.find(x=>x.id===ncId);if(!n||!confirm("删除这条批注？"))return;notes=notes.filter(x=>x!==n);await dbDel("notes",n.id);
   rend.getContents().forEach(c=>{const x=c.document.querySelector('xnote[data-id="'+n.id+'"]');if(x)x.remove()});$("#nc").style.display="none";annState()};
+$("#qb-x").onclick=()=>{ $("#qb").style.display="none"; };
+$("#qb-chat").onclick=()=>{
+  if(!pendingSel) return;
+  sel=pendingSel; selNote="";
+  $("#qc").style.display="block"; $("#qc").textContent="引用：「"+sel+"」";
+  $("#chat").classList.add("on"); $("#fab").style.display="none"; $("#ci").focus();
+  $("#qb").style.display="none";
+};
+$("#qb-note").onclick=async()=>{
+  if(!pendingSel||!cur) return;
+  const v=prompt("写一条批注（魈的口吻或你自己的都行）：","");
+  if(!v||!v.trim()) return;
+  const pi=pendingPi>=0?pendingPi:pIdx(pos());
+  const para=paras[pi]||{s:0,e:0};
+  const full=fullText.slice(para.s,para.e);
+  const pc=para.s/(fullText.length||1);
+  const cfi=book.locations.cfiFromPercentage(Math.min(.9999,pc));
+  const rec={id:uid(),bookId:cur.id,pi,pct:pc,quote:full.length>90?full.slice(0,90)+"……":full,tx:full.slice(0,12),note:v.trim(),cfi,ch:chapterOf(cfi),t:Date.now()};
+  notes.push(rec); notes.sort((a,b)=>a.pi-b.pi);
+  await dbPut("notes",rec);
+  rend.getContents().forEach(insertNotes);
+  $("#qb").style.display="none";
+  status("✓ 已写批注");
+};
 const goLabel=()=>(S.from==="start"?"从全书开头批注 ":"从当前段起批注后 ")+(S.unit==="para"?S.aheadG:S.ahead)+" "+(S.unit==="para"?"段":"页");
 async function resetNotes(){
   if(!cur)return;if(busy){status("请先停止当前批注。");return}
@@ -580,7 +639,6 @@ addEventListener("keydown",e=>{if(!rend||e.target.tagName==="INPUT"||e.target.ta
 let rt;function fit(){clearTimeout(rt);rt=setTimeout(()=>{if(rend){const s=$("#stage");rend.resize(s.clientWidth-2*S.mg,s.clientHeight-8)}},120)}
 addEventListener("resize",fit);
 
-/* ---------- 悬浮聊天 ---------- */
 const chatEl=$("#chat");
 $("#fab").onclick=()=>{chatEl.classList.add("on");$("#fab").style.display="none";renderChat()};
 $("#cx").onclick=()=>{chatEl.classList.remove("on");$("#fab").style.display="block";extractMemory()};
@@ -588,8 +646,6 @@ $("#cx").onclick=()=>{chatEl.classList.remove("on");$("#fab").style.display="blo
 h.addEventListener("pointerdown",e=>{if(e.target.tagName==="BUTTON")return;dr=true;const r=chatEl.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.top;h.setPointerCapture(e.pointerId)});
 h.addEventListener("pointermove",e=>{if(!dr)return;chatEl.style.left=Math.max(0,Math.min(innerWidth-120,e.clientX-dx))+"px";chatEl.style.top=Math.max(0,Math.min(innerHeight-60,e.clientY-dy))+"px";chatEl.style.right="auto";chatEl.style.bottom="auto"});
 h.addEventListener("pointerup",()=>dr=false)})();
-function onSel(c,ct){const t=ct.window.getSelection().toString().trim();if(!t)return;sel=t.slice(0,300);$("#qc").style.display="block";$("#qc").textContent="引用：「"+sel+"」";chatEl.classList.add("on");$("#fab").style.display="none";$("#ci").focus()}
-/* ---------- 魈的记忆 ---------- */
 const STOPCH=new Set("的了是在我你他她它们这那吗呢吧啊着过有和与及就也都而但被把让对从到说道里上下中个一不很还又才只能会要可以".split(""));
 const bg=t=>{const o=new Set(),a=String(t||"");for(let i=0;i<a.length-1;i++){const x=a[i],y=a[i+1];if(STOPCH.has(x)||STOPCH.has(y)||/[\s\p{P}\p{S}\d]/u.test(x+y))continue;o.add(x+y)}return o};
 const tplWith=(tpl,vars,keys)=>{keys.forEach(k=>{if(!tpl.includes("{{"+k+"}}")&&vars[k])tpl+="\n\n{{"+k+"}}"});return tpl};
@@ -657,7 +713,12 @@ function renderChat(){
   if(!chats.length){const m=document.createElement("div");m.className="m x";m.textContent="……有话就说。";b.append(m)}
   chats.forEach(c=>{const u=document.createElement("div");u.className="m u";u.textContent=(c.qn?"（关于魈的批注：「"+c.qn+"」）\n":"")+(c.quote?"「"+c.quote+"」\n":"")+c.q;
     const a=document.createElement("div");a.className="m x";a.textContent=c.a;b.append(u,a);
-    if(c.a&&c.a!=="……"){const k=document.createElement("button");k.className="mk";k.textContent=c.mem?"★ 已记住":"☆ 记住这次讨论";k.onclick=()=>remember(c);b.append(k)}});
+    if(c.a&&c.a!=="……"){
+      const k=document.createElement("button");k.className="mk";
+      k.textContent=c.mem?"★ 已记住":"☆ 记住这次讨论";k.onclick=()=>remember(c);b.append(k);
+      const re=document.createElement("button");re.className="mk";
+      re.textContent="↻ 重新生成";re.onclick=()=>regen(c);b.append(re);
+    }});
   b.scrollTop=b.scrollHeight;
 }
 async function send(){
@@ -674,9 +735,77 @@ async function send(){
   }catch(e){chats.splice(chats.indexOf(rec),1);$("#ci").value=t;status(e.message)}
   renderChat();
 }
+let regenBusy=false;
+async function regen(c){
+  if(!cur||regenBusy||!c||!c.a) return;
+  regenBusy=true;
+  const oldA=c.a;
+  c.a="……"; renderChat();
+  const q=c.quote||"",qn=c.qn||"",t=c.q;
+  const base=paras.length?paras[Math.min(curP,paras.length-1)].s:pos();
+  const here=fullText.slice(Math.max(0,base-1500),base+1200);
+  const hist=chats.slice(-9).map(x=>S.call+"："+(x.qn?"（针对你写的批注「"+x.qn+"」）":"")+(x.quote?"「"+x.quote+"」 ":"")+x.q+(x===c?"":"\n魈："+(x.a||""))).join("\n");
+  const vars=V({当前位置附近原文:here,对话记录:hist,相关原文:relevantPassages(t),近处批注:nearBlock(),记忆:memBlock(t+" "+q+" "+(qn||""))});
+  try{
+    c.a=(await llm("C",fill(P("persona"),V())+"\n\n"+fill(tplWith(P("chat"),vars,["近处批注","相关原文","记忆"]),vars),700)).replace(/^\s*魈[：:]\s*/,"").trim();
+    await dbPut("chats",c);
+  }catch(e){
+    c.a=oldA;
+    status("重新生成失败："+e.message);
+  }
+  regenBusy=false;
+  renderChat();
+}
 $("#cs").onclick=send;$("#ci").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)send()});
 
-/* ---------- 魈的阅读笔记 ---------- */
+function updateMkBtn(){
+  if(!cur||!rend)return;
+  try{
+    const l=rend.currentLocation();
+    if(!l||!l.start)return;
+    const p=l.start.percentage||0;
+    const has=(cur.marks||[]).some(m=>Math.abs(m.pct-p)<0.0008);
+    $("#mk").textContent=has?"★":"☆";
+    $("#mk").style.color=has?"var(--accent)":"inherit";
+  }catch(e){}
+}
+function renderMarks(){
+  updateMkBtn();
+  const box=$("#bmlist"); if(!box||!cur) return;
+  box.innerHTML="";
+  const ms=(cur.marks||[]).slice().sort((a,b)=>a.pct-b.pct);
+  if(!ms.length){ box.innerHTML='<div style="color:var(--mute)">还没有书签</div>'; return; }
+  ms.forEach(m=>{
+    const d=document.createElement("div");
+    d.style.cssText="display:flex;gap:6px;padding:3px 0;border-bottom:1px solid var(--line);align-items:center";
+    const t=document.createElement("div");
+    t.style.cssText="flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    t.textContent=(m.ch?m.ch+" · ":"")+(m.text||"").slice(0,24);
+    t.onclick=()=>{ rend.display(m.cfi).catch(()=>status("无法跳转")); };
+    const x=document.createElement("span");
+    x.textContent="×"; x.style.cssText="cursor:pointer;color:var(--mute);padding:0 4px";
+    x.onclick=async e=>{ e.stopPropagation(); cur.marks=cur.marks.filter(y=>y!==m); await dbPut("books",cur); renderMarks(); };
+    d.append(t,x); box.append(d);
+  });
+}
+$("#mk").onclick=async()=>{
+  if(!rend||!cur) return;
+  const l=rend.currentLocation(); if(!l||!l.start) return;
+  cur.marks=cur.marks||[];
+  const p=l.start.percentage||0;
+  const old=cur.marks.find(m=>Math.abs(m.pct-p)<0.0008);
+  if(old){
+    if(!confirm("这一页已有书签，删除？")) return;
+    cur.marks=cur.marks.filter(m=>m!==old);
+  }else{
+    const here=fullText.slice(Math.max(0,pos()-80),pos()+80).replace(/\s+/g," ").trim();
+    cur.marks.push({id:uid(),cfi:l.start.cfi,ch:chapterOf(l.start.cfi),text:here,pct:p,t:Date.now()});
+    toast("已加书签");
+  }
+  await dbPut("books",cur);
+  renderMarks();
+};
+
 async function renderNotes(){
   const box=$("#v-notes");box.innerHTML='<h2>魈的阅读笔记</h2><p class="sub">按书整理：原文摘录、他的感受，以及你们的讨论。</p>';
   const books=await dbAll("books"),N=await dbAll("notes"),C=await dbAll("chats");let any=false;
@@ -722,7 +851,6 @@ function exportMd(b,ns,cs){
   saveFile(new Blob([s],{type:"text/markdown"}),b.title+"-阅读笔记.md");
 }
 
-/* ---------- 接口配置 ---------- */
 function initProf(){
   let cur=S.profiles[0];
   const byId=id=>S.profiles.find(x=>x.id===id),MAN="__manual__";
@@ -757,7 +885,6 @@ function initProf(){
     catch(e){out("✗ "+e.message)}};
 }
 
-/* ---------- 记忆页 ---------- */
 async function renderMem(){
   mems=await dbAll("mem");
   const box=$("#v-mem");box.innerHTML='<h2>魈的记忆</h2><p class="sub">聊天和批注时，魈都会看到这里的内容。主要保存你们的重要观点和讨论，可以随时修改或删除。</p>';
@@ -782,7 +909,6 @@ async function renderMem(){
     box.append(art);
   }
 }
-/* ---------- 备份与恢复 ---------- */
 async function saveFile(blob,name){
   const f=new File([blob],name,{type:blob.type});
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==="AbortError")return}
@@ -837,7 +963,6 @@ async function importAll(file){
 $("#bk-exp").onclick=exportAll;$("#bk-imp").onclick=()=>$("#bk-file").click();
 $("#bk-file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)importAll(f)};
 
-/* ---------- 阅读设置 ---------- */
 async function checkFonts(){
   const out=$("#r-fchk");out.textContent="正在检测……";
   const one=async(f,label)=>{try{const r=await fetch(f,{cache:"no-cache"});if(!r.ok)return label+"：✗ 仓库里找不到 "+f+"（HTTP "+r.status+"）";
@@ -863,7 +988,6 @@ function initReading(){
   $("#r-fcheck").onclick=checkFonts;applyTheme();loadCustom().then(pv);pv();
 }
 
-/* ---------- 设置 ---------- */
 (function(){
   const bind=(id,k,num)=>{const e=$("#"+id);e.value=S[k];e.oninput=()=>{S[k]=num?(+e.value||20):e.value;save()}};
   initProf();initReading();
@@ -876,7 +1000,7 @@ function initReading(){
     const b=document.createElement("button");b.textContent="恢复默认";b.style.marginTop="6px";b.onclick=()=>{delete S.p[k];save();t.value=DEF[k]};
     r.append(l,t,b);$("#ps").append(r)});
 })();
-if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker"in navigator&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1")navigator.serviceWorker.register("sw.js").catch(()=>{});
 dbAll("mem").then(m=>{mems=m}).catch(()=>{});
 view("shelf");
 </script>
