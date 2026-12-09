@@ -350,6 +350,19 @@ async function openBook(id){
       c.addStylesheetCss(fontCss(),"xfont");
       if(!kaiChecked&&S.nfont==="kai"){kaiChecked=true;Promise.resolve().then(()=>c.window.document.fonts.load('16px XKai','魈')).then(r=>{if(!r.length)kaiWarn()}).catch(()=>kaiWarn())}
       const d=c.document;let x0=0,y0=0,t0=0;
+let selT=null;
+d.addEventListener("selectionchange",()=>{
+  clearTimeout(selT);
+  selT=setTimeout(()=>{
+    const t=d.getSelection().toString().trim();
+    if(!t)return;
+    sel=t.slice(0,300);
+    $("#qc").style.display="block";
+    $("#qc").textContent="引用：「"+sel+"」";
+    $("#chat").classList.add("on");
+    $("#fab").style.display="none";
+  },250);
+});
       d.addEventListener("click",e=>{const x=e.target.closest&&e.target.closest("xnote");if(x)showNote(x.getAttribute("data-id"))});
       d.addEventListener("touchstart",e=>{const t=e.changedTouches[0];x0=t.clientX;y0=t.clientY;t0=Date.now()},{passive:true});
       d.addEventListener("touchend",e=>{if(S.flow==="scroll")return;const sl=c.window.getSelection();if(sl&&String(sl).length)return;
