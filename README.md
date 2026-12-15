@@ -65,3 +65,10 @@ v12版本更新：1. EPUB iframe 中的紫色便签，在 iOS touchend 时直接
 2. 移除“长按便签直接跳聊天”的旧逻辑，统一先打开详情卡片，再由用户点“和魈聊聊这条”。
 3. 原文选区工具条增加 touchend 后的多次兜底读取，并使用 iframe window.getSelection()，降低 iOS 上 selectionchange 时序差异造成的漏触发。
 4. Service Worker 缓存名由 v11 更新为 v12，帮助已安装的主屏幕 Web App 获取新版本。
+
+v13：本次针对上一版仍未生效的问题进一步调整：
+1. 不再只依赖 EPUB iframe document 的事件冒泡。每一张紫色 xnote 便签在创建时直接绑定 touchstart、touchend、click、contextmenu、keydown。
+2. 轻触紫色便签打开详情；长按紫色便签也打开详情，并阻止该便签自己的 iOS 系统长按菜单。
+3. 正文原文仍允许 iOS 系统正常选中文字和显示复制/粘贴菜单；同时在 contextmenu、selectionchange 和 touchend 后多次读取 iframe 选区，显示网页自己的底部“谈谈/批注”工具条。
+4. 为选区读取增加 rangeCount 检查，避免选区时序异常。
+5. Service Worker 缓存版本升级至 xiao-reader-v13。
