@@ -499,7 +499,7 @@ function check(){
   if(annP>=paras.length||annP-curP>th)return;
   annotate(false);
 }
-const normalizeEpubHref=href=>{try{let x=decodeURIComponent(String(href||"").split("#")[0].split("?")[0]).replace(/\\/g,"/");x=x.replace(/^https?:\\/\\/[^/]+/i,"").replace(/^\\.\\//,"");return x.replace(/\\/{2,}/g,"/").replace(/^\\//,"").toLowerCase()}catch(e){return String(href||"").split("#")[0].toLowerCase()}};
+const normalizeEpubHref=href=>{try{let x=decodeURIComponent(String(href||"").split("#")[0].split("?")[0]).replace(/\\/g,"/");x=x.replace(/^https?:\/\/[^/]+/i,"").replace(/^\.\//,"");return x.replace(/\/{2,}/g,"/").replace(/^\//,"").toLowerCase()}catch(e){return String(href||"").split("#")[0].toLowerCase()}};
 const hrefMatches=(a,b)=>{const x=normalizeEpubHref(a),y=normalizeEpubHref(b);return !!(x&&y&&(x===y||x.endsWith("/"+y)||y.endsWith("/"+x)))};
 const chapterOf=cfi=>{try{const h=book.spine.get(cfi).href,k=Object.keys(tmap).find(k=>hrefMatches(h,k));return k?tmap[k]:""}catch(e){return""}};
 let kaiFail=false,kaiChecked=false;
