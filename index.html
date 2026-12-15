@@ -353,46 +353,68 @@ async function openBook(id){
       insertNotes(c);
       c.addStylesheetCss(fontCss(),"xfont");
       if(!kaiChecked&&S.nfont==="kai"){kaiChecked=true;Promise.resolve().then(()=>c.window.document.fonts.load('16px XKai','魈')).then(r=>{if(!r.length)kaiWarn()}).catch(()=>kaiWarn())}
-      const d=c.document;let x0=0,y0=0,t0=0,skipClick=false;
-      let noteTimer=null;
-      function onSelChange(){
-        clearTimeout(selTimer);
-        selTimer=setTimeout(()=>{
-          let t="";
-          try{ t=d.getSelection().toString().trim(); }catch(e){}
-          if(!t||t.length<2){ $("#qb").style.display="none"; return; }
-          try{
-            const r=d.getSelection().getRangeAt(0);
-            let el=r.startContainer; el=el.nodeType===1?el:el.parentElement;
-            const bl=leafBlocks(d);
-            const k=bl.findIndex(b=>b===el||b.contains(el));
-            pendingPi = k>=0 ? (sp[c.sectionIndex]||0)+k : -1;
-          }catch(e){ pendingPi=-1; }
-          pendingSel=t.slice(0,500);
-          $("#qb-t").textContent="「"+(t.length>36?t.slice(0,36)+"…":t)+"」";
-          $("#qb").style.display="flex";
-        },1000);
+
+      // EPUB 内容运行在自己的 iframe 文档中；iOS 上直接监听 touchend，
+      // 不把便签点击完全押在 Safari 合成的 click 事件上。
+      const d=c.document;
+      let x0=0,y0=0,t0=0,selTimer=null,lastNoteTouchId="",lastNoteTouchAt=0;
+
+      function readSelection(){
+        let selection=null,t="";
+        try{selection=c.window.getSelection?c.window.getSelection():d.getSelection();t=selection?selection.toString().trim():""}catch(e){}
+        if(!t||t.length<2){
+          pendingSel="";pendingPi=-1;$("#qb").style.display="none";return;
+        }
+        try{
+          const r=selection.getRangeAt(0);
+          let el=r.startContainer;el=el.nodeType===1?el:el.parentElement;
+          const bl=leafBlocks(d);
+          const k=bl.findIndex(b=>b===el||b.contains(el));
+          pendingPi=k>=0?(sp[c.sectionIndex]||0)+k:-1;
+        }catch(e){pendingPi=-1}
+        pendingSel=t.slice(0,500);
+        $("#qb-t").textContent="「"+(t.length>36?t.slice(0,36)+"…":t)+"」";
+        $("#qb").style.display="flex";
       }
-      let selTimer=null;
-      d.addEventListener("selectionchange",onSelChange);
+      function queueSelectionRead(){
+        clearTimeout(selTimer);
+        selTimer=setTimeout(readSelection,180);
+      }
+
+      // selectionchange 负责拖动选区手柄时更新；touchend 是 iOS 的兜底读取。
+      d.addEventListener("selectionchange",queueSelectionRead);
+      c.window.addEventListener("selectionchange",queueSelectionRead);
+
+      function noteTarget(target){return target&&target.closest?target.closest("xnote"):null}
       d.addEventListener("click",e=>{
-        if(skipClick){skipClick=false;return}
-        const x=e.target.closest&&e.target.closest("xnote");
-        if(x)showNote(x.getAttribute("data-id"))
+        const x=noteTarget(e.target);if(!x)return;
+        const id=x.getAttribute("data-id");
+        // touchend 已经处理过的触摸点击，不再重复打开。
+        if(id===lastNoteTouchId&&Date.now()-lastNoteTouchAt<900)return;
+        showNote(id);
       });
       d.addEventListener("touchstart",e=>{
         const t=e.changedTouches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();
-        const x=e.target.closest&&e.target.closest("xnote");
-        if(x){clearTimeout(noteTimer);noteTimer=setTimeout(()=>{skipClick=true;longPressNote(x.getAttribute("data-id"))},600)}
       },{passive:true});
-      d.addEventListener("touchmove",()=>clearTimeout(noteTimer),{passive:true});
       d.addEventListener("touchend",e=>{
-        clearTimeout(noteTimer);
-        onSelChange();
-        if(S.flow==="scroll")return;const sl=c.window.getSelection();if(sl&&String(sl).length)return;
+        const x=noteTarget(e.target);
+        if(x){
+          const id=x.getAttribute("data-id");
+          lastNoteTouchId=id;lastNoteTouchAt=Date.now();
+          e.preventDefault();
+          showNote(id);
+          return;
+        }
+        // iOS 有时先弹出系统复制/粘贴菜单；本工具的「谈谈／批注」按钮
+        // 独立显示在阅读页面底部，不依赖系统菜单是否提供自定义项。
+        queueSelectionRead();
+        setTimeout(readSelection,90);
+        setTimeout(readSelection,280);
+        if(S.flow==="scroll")return;
+        const sl=c.window.getSelection();if(sl&&String(sl).length)return;
         const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
-        if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<900)go(dx<0?"next":"prev")
-      },{passive:true});
+        if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<900)go(dx<0?"next":"prev");
+      },{passive:false});
     });
     styleReader(true);
     rend.on("relocated",onRel);
@@ -437,7 +459,7 @@ function onRel(l){
 }
 let TIMEOUT=180000;const MAXC=36000,PUNC=/[\s\p{P}\p{S}]/u,BSEL="p,h1,h2,h3,h4,h5,h6,li,blockquote,div,pre,dd,dt",DENS={sparse:8,mid:4,dense:2};
 const NFAM={kai:'"XKai","Kaiti SC","STKaiti","KaiTi","楷体","XSerif","Songti SC",serif',song:'"XSerif","Songti SC","STSong",serif',custom:'"XCustom","XKai","XSerif",serif'};
-const noteStyle=()=>'display:block;margin:.5em 0 1.1em 1.6em;padding:.55em .9em .65em;background:linear-gradient(135deg,#f1e9fd,#e3d5f5);color:#43335f;border-radius:3px 3px 3px 14px;box-shadow:2px 3px 7px rgba(70,45,110,.25);font-family:'+(NFAM[S.nfont]||NFAM.kai)+';font-size:.86em;line-height:1.75;text-indent:0;transform:rotate(-.35deg);break-inside:avoid;-webkit-column-break-inside:avoid;-webkit-touch-callout:none;user-select:none;cursor:pointer';
+const noteStyle=()=>'display:block;margin:.5em 0 1.1em 1.6em;padding:.55em .9em .65em;background:linear-gradient(135deg,#f1e9fd,#e3d5f5);color:#43335f;border-radius:3px 3px 3px 14px;box-shadow:2px 3px 7px rgba(70,45,110,.25);font-family:'+(NFAM[S.nfont]||NFAM.kai)+';font-size:.86em;line-height:1.75;text-indent:0;transform:rotate(-.35deg);break-inside:avoid;-webkit-column-break-inside:avoid;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;cursor:pointer';
 function buildParas(){paras=[];let s0=0;for(const t of fullText.split("\n")){paras.push({s:s0,e:s0+t.length});s0+=t.length+1}if(!paras.length)paras=[{s:0,e:0}]}
 function pIdx(off){let lo=0,hi=paras.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(paras[m].s<=off)lo=m;else hi=m-1}return lo}
 function leafBlocks(doc){const bd=doc.querySelector("body")||doc.documentElement||doc;return[...bd.querySelectorAll(BSEL)].filter(e=>!e.querySelector(BSEL)&&e.textContent.replace(/\s+/g," ").trim())}
@@ -544,14 +566,6 @@ async function annotate(manual){
 }
 let ncId=null;
 function showNote(id){const n=notes.find(x=>x.id===id);if(!n)return;ncId=id;$("#nc-q").textContent=n.quote||"";$("#nc-q").style.display=n.quote?"block":"none";$("#nc-t").textContent="魈："+n.note;$("#nc").style.display="block"}
-function longPressNote(id){
-  const n=notes.find(x=>x.id===id); if(!n) return;
-  $("#qb").style.display="none";
-  sel=n.quote||""; selNote=n.note;
-  $("#qc").style.display="block";
-  $("#qc").textContent="魈的批注：「"+n.note+"」"+(sel?"\n引用原文：「"+(sel.length>60?sel.slice(0,60)+"…":sel)+"」":"");
-  $("#chat").classList.add("on"); $("#fab").style.display="none"; $("#ci").focus();
-}
 $("#nc-x").onclick=()=>$("#nc").style.display="none";
 $("#nc-chat").onclick=()=>{const n=notes.find(x=>x.id===ncId);if(n){sel=n.quote||"";selNote=n.note;$("#qc").style.display="block";$("#qc").textContent="魈的批注：「"+n.note+"」"+(sel?"\n引用原文：「"+(sel.length>60?sel.slice(0,60)+"…":sel)+"」":"");}chatEl.classList.add("on");$("#fab").style.display="none";$("#nc").style.display="none";$("#ci").focus()};
 $("#nc-del").onclick=async()=>{const n=notes.find(x=>x.id===ncId);if(!n||!confirm("删除这条批注？"))return;notes=notes.filter(x=>x!==n);await dbDel("notes",n.id);
