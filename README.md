@@ -61,14 +61,9 @@
   * 批注与讨论可分别指定不同的接口和模型
 
 * * *
-v12版本更新：1. EPUB iframe 中的紫色便签，在 iOS touchend 时直接打开详情卡片；桌面端继续使用 click。
-2. 移除“长按便签直接跳聊天”的旧逻辑，统一先打开详情卡片，再由用户点“和魈聊聊这条”。
-3. 原文选区工具条增加 touchend 后的多次兜底读取，并使用 iframe window.getSelection()，降低 iOS 上 selectionchange 时序差异造成的漏触发。
-4. Service Worker 缓存名由 v11 更新为 v12，帮助已安装的主屏幕 Web App 获取新版本。
-
-v13：本次针对上一版仍未生效的问题进一步调整：
-1. 不再只依赖 EPUB iframe document 的事件冒泡。每一张紫色 xnote 便签在创建时直接绑定 touchstart、touchend、click、contextmenu、keydown。
-2. 轻触紫色便签打开详情；长按紫色便签也打开详情，并阻止该便签自己的 iOS 系统长按菜单。
-3. 正文原文仍允许 iOS 系统正常选中文字和显示复制/粘贴菜单；同时在 contextmenu、selectionchange 和 touchend 后多次读取 iframe 选区，显示网页自己的底部“谈谈/批注”工具条。
-4. 为选区读取增加 rangeCount 检查，避免选区时序异常。
-5. Service Worker 缓存版本升级至 xiao-reader-v13。
+v14：1. 移除依赖 iOS 原生长按文本选区的网页工具条。
+2. 阅读页增加「引用段落」：列出当前阅读位置附近的段落，点选后可在文本框里精确编辑引用内容，再选择「引用并和魈谈谈」。
+3. 增加「附近批注」：在外层页面列出本书批注，点击列表项打开详情、继续聊天或跳回原文。阅读器 iframe 里的紫色便签保留视觉展示，不再承担必须可点击的交互。
+4. 可将编辑后的引用保存为自己的批注，显示标签为「我 ·」。
+5. 保留原有 IndexedDB 数据库名称、对象仓库及 localStorage 设置结构；没有删除或重建原有数据。
+6. Service Worker 缓存版本升级到 xiao-reader-v14。
