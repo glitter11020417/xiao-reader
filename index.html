@@ -683,7 +683,7 @@ function applyReaderFont(doc){
   var family=FAMS[S.font]||FAMS.song;
   var st=doc.getElementById("xiao-reader-fonts")||doc.createElement("style");
   st.id="xiao-reader-fonts";
-  st.textContent="html body, html body * { font-family: "+family+" !important; }";
+  st.textContent=fontCss()+"\\nhtml, body, body * { font-family: "+family+" !important; }";
   if(!st.parentNode)(doc.head||doc.documentElement).appendChild(st);
 }
 const go=d=>{if(!rend)return;status("");rend[d]().catch(e=>status("翻页失败："+((e&&e.message)||e)))};
@@ -1274,14 +1274,14 @@ async function loadCustom(){
 }
 function pv(){const n2=$("#r-note-pv");if(n2)n2.setAttribute("style",noteStyle());const e=$("#r-pv");e.style.fontFamily=FAMS[S.font]||FAMS.song;e.style.fontSize=S.fsz+"px";e.style.lineHeight=S.lh;e.querySelectorAll("p").forEach(p=>p.style.margin="0 0 "+S.ps+"em")}
 function initReading(){
-  const sel=(id,k)=>{const e=$("#"+id);e.value=S[k];e.onchange=()=>{S[k]=e.value;save();if(k==="theme")applyTheme();pv()}};
+  const sel=(id,k)=>{const e=$("#"+id);e.value=S[k];e.onchange=()=>{S[k]=e.value;save();if(k==="theme")applyTheme();if(k==="font")styleReader();pv()}};
   const rng=(id,k,vid,f)=>{const e=$("#"+id),v=$("#"+vid);e.value=S[k];v.textContent=f(S[k]);e.oninput=()=>{S[k]=+e.value;v.textContent=f(S[k]);save();pv()}};
   sel("r-flow","flow");sel("r-nfont","nfont");sel("r-spread","spread");sel("r-theme","theme");sel("r-font","font");
   rng("r-fsz","fsz","v-fsz",x=>x+" px");rng("r-lh","lh","v-lh",x=>(+x).toFixed(1));rng("r-ps","ps","v-ps",x=>(+x).toFixed(1)+" 行");rng("r-mg","mg","v-mg",x=>x+" px");
   $("#r-fontbtn").onclick=()=>$("#r-fontfile").click();
   $("#r-fontfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
     if(!/\.(ttf|otf|woff2?)$/i.test(f.name)){alert("请选择 .ttf、.otf、.woff 或 .woff2 字体文件");return}
-    try{await dbPut("files",{id:"font",name:f.name,data:await f.arrayBuffer()});await loadCustom();S.font="custom";save();$("#r-font").value="custom";pv()}catch(x){alert("字体导入失败："+x.message)}};
+    try{await dbPut("files",{id:"font",name:f.name,data:await f.arrayBuffer()});await loadCustom();S.font="custom";save();$("#r-font").value="custom";styleReader();pv()}catch(x){alert("字体导入失败："+x.message)}};
   $("#r-fcheck").onclick=checkFonts;applyTheme();loadCustom().then(pv);pv();
 }
 
