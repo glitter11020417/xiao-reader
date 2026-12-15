@@ -396,7 +396,7 @@ async function openBook(id){
     rend.hooks.content.register(c=>{
       insertNotes(c);
       c.addStylesheetCss(fontCss(),"xfont");
-      try{const st=c.document.getElementById("xiao-reader-fonts")||c.document.createElement("style");st.id="xiao-reader-fonts";st.textContent=fontCss();if(!st.parentNode)c.document.head.appendChild(st)}catch(e){}
+      applyReaderFont(c.document);
       if(!kaiChecked&&S.nfont==="kai"){kaiChecked=true;Promise.resolve().then(()=>c.window.document.fonts.load('16px XKai','魈')).then(r=>{if(!r.length)kaiWarn()}).catch(()=>kaiWarn())}
 
       // 只在 EPUB iframe 内处理翻页手势。引用和批注查看统一由外层页面按钮完成，
@@ -675,7 +675,16 @@ function styleReader(first){
     "a":{"color":ac+" !important"}
   });
   rend.themes.select("default");
+  try{rend.getContents().forEach(function(c){applyReaderFont(c.document)})}catch(e){}
   if(!first){const l=rend.currentLocation();if(l&&l.start)rend.display(l.start.cfi)}
+}
+function applyReaderFont(doc){
+  if(!doc)return;
+  var family=FAMS[S.font]||FAMS.song;
+  var st=doc.getElementById("xiao-reader-fonts")||doc.createElement("style");
+  st.id="xiao-reader-fonts";
+  st.textContent="html body, html body * { font-family: "+family+" !important; }";
+  if(!st.parentNode)(doc.head||doc.documentElement).appendChild(st);
 }
 const go=d=>{if(!rend)return;status("");rend[d]().catch(e=>status("翻页失败："+((e&&e.message)||e)))};
 $("#zl").onclick=$("#pv").onclick=()=>go("prev");$("#zr").onclick=$("#nx").onclick=()=>go("next");
@@ -859,55 +868,59 @@ $("#mk").onclick=async()=>{
 function paragraphAtFraction(text,fraction){
   if(!text)return 0;
   var offset=Math.max(0,Math.min(text.length,Math.floor((+fraction||0)*text.length)));
-  return Math.max(0,text.slice(0,offset).split("\\n").length-1);
+  return Math.max(0,text.slice(0,offset).split("\n").length-1);
 }
 function chapterAtParagraph(file,pi){
   var chapters=(file&&file.chapters)||[],hit=null;
   chapters.forEach(function(ch){if(ch.startPi<=pi&&(!hit||ch.startPi>=hit.startPi))hit=ch});
-  return hit?hit.label:"未归档章节";
+  return hit?hit.label:"目录未标注";
 }
-function isGenericChapter(label){return /^章节\\s*\\d+$/i.test(String(label||"").trim())}
+function isGenericChapter(label){return /^章节\s*\d+$/i.test(String(label||"").trim())}
 async function ensureChapterIndex(bookRec){
   var file=await dbGet("files",bookRec.id).catch(function(){return null});
   if(!file)return null;
-  if(file.chapterIndexVersion!==2||!Array.isArray(file.chapters)||!file.chapters.length){
+  if(file.chapterIndexVersion!==3||!Array.isArray(file.chapters)||!file.chapters.length){
     var toc=[],temp=null;
     try{
       if(file.data&&typeof ePub==="function"){
         temp=ePub(file.data.slice(0),{openAs:"binary"});
         await temp.ready;
         var nav=await temp.loaded.navigation;
-        var walk=function(items){
+        var walk=function(items,depth){
           (items||[]).forEach(function(item){
-            if(item.href&&item.label)toc.push({href:item.href,label:String(item.label).trim()});
-            walk(item.subitems||[]);
+            var label=String(item.label||"").trim();
+            if(item.href&&label&&!isGenericChapter(label))toc.push({href:item.href,label:label,depth:depth||0});
+            walk(item.subitems||[],(depth||0)+1);
           });
         };
-        walk(nav.toc||[]);
+        walk(nav.toc||[],0);
       }
     }catch(err){console.warn("chapter index",err)}
-    var count=file.text?file.text.split("\\n").length:1;
-    var spine=(temp&&temp.spine&&temp.spine.spineItems)||[],rows=[];
-    for(var i=0;i<(file.sp||[]).length;i++){
-      var startPi=Number(file.sp[i]);
-      if(!Number.isFinite(startPi))continue;
-      var item=spine.find(function(x){return x.index===i});
-      var href=item?item.href:"";
-      var matches=toc.filter(function(t){return hrefMatches(href,t.href)});
-      matches.sort(function(a,b){return normalizeEpubHref(b.href).length-normalizeEpubHref(a.href).length});
-      var label=matches.length?matches[0].label:"未归档章节";
-      rows.push({index:i,startPi:Math.max(0,startPi),label:label});
-    }
-    rows.sort(function(a,b){return a.startPi-b.startPi||a.index-b.index});
-    rows.forEach(function(x,i){x.endPi=i+1<rows.length?Math.max(x.startPi,rows[i+1].startPi-1):Math.max(x.startPi,count-1)});
+    var spine=(temp&&temp.spine&&temp.spine.spineItems)||[],byStart=new Map();
+    toc.forEach(function(entry){
+      var item=spine.find(function(x){return hrefMatches(x.href,entry.href)});
+      if(!item)return;
+      var startPi=Number((file.sp||[])[item.index]);
+      if(!Number.isFinite(startPi))return;
+      var key=Math.max(0,startPi),old=byStart.get(key);
+      if(!old||entry.depth>old.depth||(entry.depth===old.depth&&normalizeEpubHref(entry.href).length>normalizeEpubHref(old.href).length)){
+        byStart.set(key,{index:item.index,startPi:key,label:entry.label,depth:entry.depth});
+      }
+    });
+    var rows=Array.from(byStart.values()).sort(function(a,b){return a.startPi-b.startPi});
+    if(rows.length&&rows[0].startPi>0)rows[0].startPi=0;
+    rows.forEach(function(x,i){
+      x.endPi=i+1<rows.length?Math.max(x.startPi,rows[i+1].startPi-1):Math.max(x.startPi,(file.text?file.text.split("\n").length:1)-1);
+      delete x.depth;
+    });
     file.chapters=rows;
-    file.chapterIndexVersion=2;
+    file.chapterIndexVersion=3;
     await dbPut("files",file);
     try{if(temp&&temp.destroy)temp.destroy()}catch(err){}
   }
   var oldNotes=await dbAll("notes");
   for(var n of oldNotes){
-    if(n.bookId===bookRec.id&&Number.isFinite(n.pi)&&(!n.ch||isGenericChapter(n.ch))){
+    if(n.bookId===bookRec.id&&Number.isFinite(n.pi)){
       var corrected=chapterAtParagraph(file,n.pi);
       if(n.ch!==corrected){n.ch=corrected;await dbPut("notes",n)}
     }
@@ -917,7 +930,7 @@ async function ensureChapterIndex(bookRec){
     if(c.bookId!==bookRec.id)continue;
     var changed=false;
     if(!Number.isFinite(c.pi)&&file.text){c.pi=paragraphAtFraction(file.text,c.pct||0);changed=true}
-    if(Number.isFinite(c.pi)&&(!c.ch||isGenericChapter(c.ch))){
+    if(Number.isFinite(c.pi)){
       var chatChapter=chapterAtParagraph(file,c.pi);
       if(c.ch!==chatChapter){c.ch=chatChapter;changed=true}
     }
