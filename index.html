@@ -112,6 +112,19 @@ body,#v-read{background-image:var(--bgimg,none);background-size:var(--bgsz,auto)
 #notes-panel{max-height:75vh}
 #near-note-list{max-height:58vh}
 @media(max-width:520px){#reader-tools{gap:4px}#reader-tools button{padding:3px 6px;font-size:11px}#quote-panel,#notes-panel{bottom:calc(8px + env(safe-area-inset-bottom));max-height:82vh}#quote-list{max-height:19vh}#quote-text{min-height:90px}}
+
+.note-fold,.journal-fold{border:1px solid var(--line);border-radius:9px;margin:10px 0;background:var(--paper);overflow:hidden}
+.note-fold>summary,.journal-fold>summary{cursor:pointer;list-style:none;padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.note-fold>summary::-webkit-details-marker,.journal-fold>summary::-webkit-details-marker{display:none}
+.note-fold>summary:after,.journal-fold>summary:after{content:"＋";color:var(--mute);font-size:14px}
+.note-fold[open]>summary:after,.journal-fold[open]>summary:after{content:"−"}
+.fold-meta{font-size:12px;color:var(--mute);white-space:nowrap}
+.fold-body{padding:0 13px 12px}
+.journal-text{white-space:pre-wrap;line-height:1.9;padding:13px 14px;background:var(--bg);border-radius:7px;margin:8px 0}
+.note-fold .ent{padding:12px 0}
+.note-actions{display:flex;justify-content:flex-end;gap:6px;margin:6px 0}
+.notes-toolbar{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+.notes-empty{padding:18px 0;color:var(--mute);font-size:14px}
 </style>
 </head>
 <body>
@@ -265,15 +278,16 @@ chat:`回答不超过 80 字，保持角色。不要剧透{{称呼}}尚未读到
 对话记录：
 {{对话记录}}
 魈：`,
-sum:`请以魈的口吻，为{{称呼}}和你共读的《{{书名}}》写一份阅读札记（400 字以内）：先说你最在意的几处，可引用批注原文；再写你整体的感受，以及你们讨论中留下印象的部分。
+sum:`请以魈的第一人称，为自己与{{称呼}}这一阶段共同阅读《{{书名}}》的经历写一篇独立的阅读日记、书信或散文。
 
-批注：
-{{批注汇总}}
+写作日期：{{日期}}
+本次阅读范围：{{开始章节}}—{{结束章节}}
 
-讨论：
-{{讨论汇总}}`};
+从本次读到的内容中自然生发文章。可以从某个场景、一句话、一个人物的命运写起，也可以写你自己的联想、旧日经历、困惑与触动，以及与{{称呼}}交谈之后留在心里的思绪。保持文学性、个人视角和自然的叙述节奏。批注与讨论只作为记忆和思考的素材，不要逐条罗列，不要写成内容提要、阅读报告或聊天记录整理。
+
+不设固定字数。让文章按照真实感受自然展开，可以写得从容、完整、稍长一些。不要为了凑篇幅重复观点，不要虚构没有发生的讨论或尚未读到的情节。保持魈的性格、语气和第一人称视角。\n\n本次阅读原文：\n{{本次阅读原文}}\n\n本次批注（仅作回忆素材）：\n{{批注汇总}}\n\n本次讨论（仅作回忆素材）：\n{{讨论汇总}}\n\n此前的日记仅供保持连续感，不要改写或重复：\n{{上篇日记}}`};
 const FORMAT='\n\n【输出格式】只返回 JSON 数组，不要任何其他文字：[{"p":段落编号（数字）,"note":"批注内容"}]，按编号从小到大排列，每个编号最多一条。';
-const PN={persona:"魈的人设",annot:"批注提示词",chat:"讨论提示词",sum:"笔记整理提示词"};
+const PN={persona:"魈的人设",annot:"批注提示词",chat:"讨论提示词",sum:"阶段心得提示词"};
 const PRESETS=[["Anthropic","anthropic","https://api.anthropic.com"],["Google Gemini","openai","https://generativelanguage.googleapis.com/v1beta/openai"],["xAI Grok","openai","https://api.x.ai/v1"],["OpenRouter","openai","https://openrouter.ai/api/v1"],["OpenAI","openai","https://api.openai.com/v1"],["自定义（OpenAI 兼容）","openai",""],["自定义（Anthropic 兼容）","anthropic",""]];
 let S={call:"旅行者",ahead:20,profiles:[],aP:"",aM:"",cP:"",cM:"",p:{},flow:"paged",spread:"auto",nfont:"kai",dens:"mid",from:"cur",autoMem:true,memLv:"std",auto:true,unit:"para",aheadG:80,theme:"green",font:"song",fsz:20,lh:1.8,ps:0.6,mg:22};
 try{const o=JSON.parse(localStorage.getItem("xr:set")||"{}");Object.assign(S,o);
@@ -756,7 +770,7 @@ function renderChat(){
 async function send(){
   const t=$("#ci").value.trim();if(!t||!cur)return;
   const q=sel,qn=selNote;sel="";selNote="";$("#qc").style.display="none";$("#ci").value="";
-  const rec={id:uid(),bookId:cur.id,pct,quote:q,qn,q:t,a:"……",t:Date.now()};chats.push(rec);renderChat();
+  const rec={id:uid(),bookId:cur.id,pct,pi:curP,ch:chapterOf(cur.pos),call:S.call,quote:q,qn,q:t,a:"……",t:Date.now()};chats.push(rec);renderChat();
   const base=paras.length?paras[Math.min(curP,paras.length-1)].s:pos(),here=fullText.slice(Math.max(0,base-1500),base+1200);
   const hist=chats.slice(-9).map(c=>S.call+"："+(c.qn?"（针对你写的批注「"+c.qn+"」）":"")+(c.quote?"「"+c.quote+"」 ":"")+c.q+(c===rec?"":"\n魈："+c.a)).join("\n");
   const vars=V({当前位置附近原文:here,对话记录:hist,相关原文:relevantPassages(t),近处批注:nearBlock(),记忆:memBlock(t+" "+q+" "+(qn||""))});
@@ -838,50 +852,269 @@ $("#mk").onclick=async()=>{
   renderMarks();
 };
 
-async function renderNotes(){
-  const box=$("#v-notes");box.innerHTML='<h2>魈的阅读笔记</h2><p class="sub">按书整理：原文摘录、他的感受，以及你们的讨论。</p>';
-  const books=await dbAll("books"),N=await dbAll("notes"),C=await dbAll("chats");let any=false;
-  for(const b of books.sort((x,y)=>(y.opened||0)-(x.opened||0))){
-    const ns=N.filter(n=>n.bookId===b.id&&n.pct<=(b.pct||0)+0.003),cs=C.filter(c=>c.bookId===b.id);
-    if(!ns.length&&!cs.length)continue;any=true;
-    const art=document.createElement("article");
-    const h=document.createElement("h3");h.textContent="《"+b.title+"》";
-    const au=document.createElement("div");au.className="au";au.textContent=(b.author?b.author+"　":"")+ns.length+" 条批注，"+cs.length+" 次讨论";
-    const bar=document.createElement("div");bar.style.margin="10px 0";
-    const bs=document.createElement("button");bs.textContent=b.summary?"重新整理":"让魈整理";
-    bs.onclick=async()=>{bs.disabled=true;bs.textContent="魈在整理……";
-      try{cur=b;notes=ns;
-        const txt=await llm("C",fill(P("persona"),{称呼:S.call})+"\n\n"+fill(P("sum"),{称呼:S.call,书名:b.title,批注汇总:ns.map(n=>"「"+n.quote+"」→"+n.note).join("\n")||"（暂无）",讨论汇总:cs.map(c=>(c.quote?"「"+c.quote+"」 ":"")+S.call+"："+c.q+"\n魈："+c.a).join("\n")||"（暂无）"}),1500);
-        b.summary=txt.trim();await dbPut("books",b);
-        const sm={id:"sum-"+b.id,bookId:b.id,book:b.title,kind:"读后感",text:b.summary.slice(0,200),t:Date.now()};await dbPut("mem",sm);mems=mems.filter(x=>x.id!==sm.id);mems.push(sm);renderNotes()}catch(e){alert(e.message);bs.disabled=false;bs.textContent="让魈整理"}};
-    const be=document.createElement("button");be.textContent="导出 Markdown";be.style.marginLeft="8px";be.onclick=()=>exportMd(b,ns,cs);
-    bar.append(bs,be);art.append(h,au,bar);
-    if(b.summary){const s=document.createElement("div");s.className="sum";s.textContent=b.summary;art.append(s)}
-    [...ns.map(n=>({k:"n",p:n.pct,n})),...cs.map(c=>({k:"c",p:c.pct,n:c}))].sort((x,y)=>x.p-y.p||x.n.t-y.n.t).forEach(e=>{
-      const d=document.createElement("div");d.className="ent";
-      const del=document.createElement("button");del.className="del";del.textContent="删除";
-      del.onclick=async()=>{if(!confirm(e.k==="n"?"删除魈的这条批注？":"删除这次讨论？"))return;
-        await dbDel(e.k==="n"?"notes":"chats",e.n.id);d.remove();
-        const arr=e.k==="n"?ns:cs;arr.splice(arr.indexOf(e.n),1);
-        au.textContent=(b.author?b.author+"　":"")+ns.length+" 条批注，"+cs.length+" 次讨论"};
-      d.append(del);
-      if(e.n.quote){const q=document.createElement("q");q.textContent=e.n.quote;d.append(q);
-        const s=document.createElement("div");s.className="src";s.textContent="出自《"+b.title+"》"+(e.n.ch?"· "+e.n.ch:"");d.append(s)}
-      const m=document.createElement("div");
-      if(e.k==="n"){m.className="mine";m.style.color="inherit";m.textContent=(e.n.by==="me"?"我：":"魈：")+e.n.note}
-      else{m.textContent="（讨论）"+S.call+"："+e.n.q+"\n魈："+e.n.a;m.style.whiteSpace="pre-wrap"}
-      d.append(m);box.append(d);art.append(d)});
-    box.append(art);
+
+function paragraphAtFraction(text,fraction){
+  if(!text)return 0;
+  var offset=Math.max(0,Math.min(text.length,Math.floor((+fraction||0)*text.length)));
+  return Math.max(0,text.slice(0,offset).split("\n").length-1);
+}
+function chapterAtParagraph(file,pi){
+  var chapters=(file&&file.chapters)||[],hit=null;
+  chapters.forEach(function(ch){if(ch.startPi<=pi&&(!hit||ch.startPi>=hit.startPi))hit=ch});
+  return hit?hit.label:"未归档章节";
+}
+async function ensureChapterIndex(bookRec){
+  var file=await dbGet("files",bookRec.id).catch(function(){return null});
+  if(!file)return null;
+  if((!Array.isArray(file.chapters)||!file.chapters.length)&&Array.isArray(file.sp)){
+    var toc={},temp=null;
+    try{
+      if(file.data&&typeof ePub==="function"){
+        temp=ePub(file.data.slice(0),{openAs:"binary"});
+        await temp.ready;
+        var nav=await temp.loaded.navigation;
+        var walk=function(items){
+          (items||[]).forEach(function(item){
+            var href=String(item.href||"").split("#")[0];
+            if(href)toc[href]=String(item.label||"").trim();
+            walk(item.subitems||[]);
+          });
+        };
+        walk(nav.toc||[]);
+      }
+    }catch(err){console.warn("chapter index",err)}
+    var count=file.text?file.text.split("\n").length:1;
+    var spine=(temp&&temp.spine&&temp.spine.spineItems)||[],rows=[];
+    for(var i=0;i<file.sp.length;i++){
+      var start=Number(file.sp[i]);
+      if(!Number.isFinite(start))continue;
+      var item=spine.find(function(x){return x.index===i});
+      var href=item?String(item.href||"").split("#")[0]:"";
+      var key=Object.keys(toc).find(function(k){return href&&(href.endsWith(k)||k.endsWith(href))});
+      rows.push({index:i,startPi:Math.max(0,start),label:(key&&toc[key])||("章节 "+(rows.length+1))});
+    }
+    rows.sort(function(a,b){return a.startPi-b.startPi||a.index-b.index});
+    rows.forEach(function(x,i){x.endPi=i+1<rows.length?Math.max(x.startPi,rows[i+1].startPi-1):Math.max(x.startPi,count-1)});
+    file.chapters=rows;
+    if(rows.length)await dbPut("files",file);
+    try{if(temp&&temp.destroy)temp.destroy()}catch(err){}
   }
-  if(!any)box.insertAdjacentHTML("beforeend",'<p class="sub">还没有笔记。去书架打开一本书，读几页，魈就会开始写。</p>');
+  var oldNotes=await dbAll("notes");
+  for(var n of oldNotes){
+    if(n.bookId===bookRec.id&&!n.ch&&Number.isFinite(n.pi)){n.ch=chapterAtParagraph(file,n.pi);await dbPut("notes",n)}
+  }
+  var oldChats=await dbAll("chats");
+  for(var c of oldChats){
+    if(c.bookId!==bookRec.id)continue;
+    var changed=false;
+    if(!Number.isFinite(c.pi)&&file.text){c.pi=paragraphAtFraction(file.text,c.pct||0);changed=true}
+    if(!c.ch&&Number.isFinite(c.pi)){c.ch=chapterAtParagraph(file,c.pi);changed=true}
+    if(changed)await dbPut("chats",c);
+  }
+  return file;
 }
-function exportMd(b,ns,cs){
-  let s="# 《"+b.title+"》阅读笔记\n\n";if(b.summary)s+="## 札记\n\n"+b.summary+"\n\n";
-  [...ns.map(n=>({k:"n",p:n.pct,n})),...cs.map(c=>({k:"c",p:c.pct,n:c}))].sort((x,y)=>x.p-y.p).forEach(e=>{
-    if(e.n.quote)s+="> "+e.n.quote+"\n>\n> 出自《"+b.title+"》"+(e.n.ch?"· "+e.n.ch:"")+"\n\n";
-    s+=e.k==="n"?(e.n.by==="me"?"我：":"魈：")+e.n.note+"\n\n":"**"+S.call+"**："+e.n.q+"\n\n魈："+e.n.a+"\n\n";s+="---\n\n"});
-  saveFile(new Blob([s],{type:"text/markdown"}),b.title+"-阅读笔记.md");
+function summaryEntries(bookRec){
+  var out=Array.isArray(bookRec.summaries)?bookRec.summaries.slice():[];
+  if(bookRec.summary&&!out.some(function(x){return x.legacy})){
+    out.unshift({id:"legacy-"+bookRec.id,legacy:true,t:0,title:"旧版阅读札记",fromChapter:"历史记录",toChapter:"范围未记录",text:bookRec.summary});
+  }
+  return out;
 }
+function journalDate(t){
+  return t?new Date(t).toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"日期未记录";
+}
+function groupChapterEntries(ns,cs){
+  var groups=new Map();
+  function add(label,entry){
+    var key=label||"未归档章节";
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(entry);
+  }
+  ns.forEach(function(n){add(n.ch,{kind:"note",item:n})});
+  cs.forEach(function(c){add(c.ch,{kind:"chat",item:c})});
+  groups.forEach(function(items){items.sort(function(a,b){return (a.item.t||0)-(b.item.t||0)})});
+  return groups;
+}
+function makeBookMarkdown(bookRec,ns,cs){
+  var text="# 《"+bookRec.title+"》共读笔记\n\n";
+  var journals=summaryEntries(bookRec).sort(function(a,b){return (a.t||0)-(b.t||0)});
+  if(journals.length){
+    text+="## 魈的阶段日记\n\n";
+    journals.forEach(function(j){
+      text+="### "+(j.title||"共读日记")+"\n";
+      text+="*"+(j.legacy?"旧版历史心得 · "+journalDate(j.t):journalDate(j.t)+" · "+(j.fromChapter||"")+"—"+(j.toChapter||""))+"*\n\n";
+      text+=(j.text||"")+"\n\n---\n\n";
+    });
+  }
+  var groups=groupChapterEntries(ns,cs);
+  if(groups.size){
+    text+="## 章节批注与讨论\n\n";
+    groups.forEach(function(items,chapter){
+      text+="### "+chapter+"\n\n";
+      items.forEach(function(entry){
+        var x=entry.item;
+        if(entry.kind==="note"){
+          if(x.quote)text+="> "+x.quote.replace(/\n/g,"\n> ")+"\n>\n> 出自《"+bookRec.title+"》\n\n";
+          text+=(x.by==="me"?"我：":"魈：")+x.note+"\n\n";
+        }else{
+          if(x.quote)text+="> "+x.quote.replace(/\n/g,"\n> ")+"\n\n";
+          text+="**"+(x.call||"我")+"**："+x.q+"\n\n**魈**："+x.a+"\n\n";
+        }
+        text+="---\n\n";
+      });
+    });
+  }
+  return text;
+}
+async function createStageSummary(bookRec,button){
+  var oldLabel=button.textContent;button.disabled=true;button.textContent="魈正在写日记……";
+  try{
+    var file=await ensureChapterIndex(bookRec);
+    if(!file||!file.text)throw new Error("找不到这本书的文本缓存。请先打开书籍，等待全书准备完成后再整理。");
+    var paragraphs=file.text.split("\n"),currentPi=Math.max(0,paragraphAtFraction(file.text,bookRec.pct||0));
+    var journals=summaryEntries(bookRec);
+    if(!Number.isInteger(bookRec.summaryCursorPi)){
+      bookRec.summaryCursorPi=journals.some(function(x){return x.legacy})?Math.min(paragraphs.length,currentPi+1):0;
+    }
+    var startPi=Math.max(0,bookRec.summaryCursorPi),endPi=Math.min(paragraphs.length-1,currentPi);
+    if(endPi<startPi){button.textContent="已写到当前进度";return}
+    var from=chapterAtParagraph(file,startPi),to=chapterAtParagraph(file,endPi);
+    var source=paragraphs.slice(startPi,endPi+1).join("\n").trim();
+    if(!source)throw new Error("当前新增阅读范围没有可用正文，请继续阅读后再整理。");
+    var allNotes=await dbAll("notes"),allChats=await dbAll("chats");
+    var ns=allNotes.filter(function(n){return n.bookId===bookRec.id&&Number.isFinite(n.pi)&&n.pi>=startPi&&n.pi<=endPi});
+    var cs=allChats.filter(function(c){return c.bookId===bookRec.id&&Number.isFinite(c.pi)&&c.pi>=startPi&&c.pi<=endPi});
+    var today=new Date().toLocaleDateString("zh-CN",{year:"numeric",month:"long",day:"numeric"});
+    var previous=journals.filter(function(x){return !x.legacy}).sort(function(a,b){return (b.t||0)-(a.t||0)})[0];
+    var noteText=ns.map(function(n){return (n.quote?"「"+n.quote+"」\n":"")+(n.by==="me"?"我：":"魈：")+n.note}).join("\n\n")||"（本阶段没有留下批注）";
+    var chatText=cs.map(function(c){return (c.quote?"引用：「"+c.quote+"」\n":"")+(c.call||S.call)+"："+c.q+"\n魈："+c.a}).join("\n\n")||"（本阶段没有留下讨论记录）";
+    var vars={称呼:S.call,书名:bookRec.title,日期:today,开始章节:from,结束章节:to,本次阅读原文:source,批注汇总:noteText,讨论汇总:chatText,上篇日记:previous?previous.text:"（这是第一篇共读日记）"};
+    var oldCur=cur,persona,custom;cur=bookRec;
+    try{persona=fill(P("persona"),V(vars));custom=fill(P("sum"),V(vars))}
+    finally{cur=oldCur}
+    var writing=[
+      "【本次写作要求（优先级高于整理提示词中的旧要求）】",
+      "请将本阶段共读写成一篇完整、独立、有文学性的第一人称日记、书信或散文。正文原文是主要素材，批注和讨论仅作为回忆与思考的补充。不要逐条总结批注和讨论，不要写成读书报告、情节梗概或聊天记录整理。",
+      "不设固定字数，不服从任何遗留的字数上限。让文章自然、充分地展开，允许较长篇幅。自然体现日期、书名与本次章节范围。保持魈的角色和语言习惯，不虚构未读情节。",
+      "【本次阅读正文】",source,"【本次批注素材】",noteText,"【本次讨论素材】",chatText,
+      "【此前日记，仅供保持连续感，不可改写或重复】",vars.上篇日记
+    ].join("\n\n");
+    var result=(await llm("C",persona+"\n\n"+custom+"\n\n"+writing,6000)).trim();
+    if(!result)throw new Error("模型没有返回日记正文。");
+    var journal={id:uid(),t:Date.now(),date:today,title:from===to?from:from+"—"+to,fromChapter:from,toChapter:to,startPi:startPi,endPi:endPi,text:result,noteIds:ns.map(function(n){return n.id}),chatIds:cs.map(function(c){return c.id})};
+    var next=Array.isArray(bookRec.summaries)?bookRec.summaries.slice():journals.slice();
+    if(bookRec.summary&&!next.some(function(x){return x.legacy}))next.unshift({id:"legacy-"+bookRec.id,legacy:true,t:0,title:"旧版阅读札记",fromChapter:"历史记录",toChapter:"范围未记录",text:bookRec.summary});
+    next.push(journal);bookRec.summaries=next;bookRec.summaryCursorPi=endPi+1;
+    await dbPut("books",bookRec);await renderNotes();
+  }catch(err){alert("心得生成失败："+(err&&err.message||err));button.disabled=false;button.textContent=oldLabel}
+}
+async function renderNotes(){
+  var box=$("#v-notes");box.innerHTML="";
+  var heading=document.createElement("h2");heading.textContent="魈的阅读笔记";
+  var intro=document.createElement("p");intro.className="sub";intro.textContent="阶段日记独立保存；批注与讨论按章节收纳。所有记录都可以随时导出。";
+  var toolbar=document.createElement("div");toolbar.className="notes-toolbar";
+  var allExport=document.createElement("button");allExport.className="pri";allExport.textContent="导出全部阅读笔记（Markdown）";allExport.onclick=exportAllNotesMarkdown;
+  toolbar.append(allExport);box.append(heading,intro,toolbar);
+  var books=await dbAll("books");books.sort(function(a,b){return (b.opened||b.added||0)-(a.opened||a.added||0)});
+  var hasAny=false;
+  for(var bookRec of books){
+    var file=null;try{file=await ensureChapterIndex(bookRec)}catch(err){console.warn(err)}
+    var allNotes=await dbAll("notes"),allChats=await dbAll("chats");
+    var ns=allNotes.filter(function(n){return n.bookId===bookRec.id}),cs=allChats.filter(function(c){return c.bookId===bookRec.id});
+    var count=file&&file.text?file.text.split("\n").length:0;
+    var currentPi=file&&file.text?paragraphAtFraction(file.text,bookRec.pct||0):0;
+    var journals=summaryEntries(bookRec),migrated=false;
+    if(!Array.isArray(bookRec.summaries)){bookRec.summaries=journals;migrated=true}
+    if(!Number.isInteger(bookRec.summaryCursorPi)){
+      bookRec.summaryCursorPi=journals.some(function(x){return x.legacy})?Math.min(count,currentPi+1):0;migrated=true;
+    }
+    if(migrated)await dbPut("books",bookRec);
+    if(!ns.length&&!cs.length&&!journals.length)continue;
+    hasAny=true;
+    var article=document.createElement("article");
+    var title=document.createElement("h3");title.textContent="《"+bookRec.title+"》";
+    var meta=document.createElement("div");meta.className="au";meta.textContent=ns.length+" 条批注，"+cs.length+" 次讨论，"+journals.length+" 篇心得";
+    var actions=document.createElement("div");actions.className="btns";
+    var create=document.createElement("button");create.textContent="让魈写一篇新日记";
+    var lastPi=file&&file.text?Math.min(count-1,currentPi):-1;
+    create.disabled=!file||!file.text||lastPi<(bookRec.summaryCursorPi||0);
+    if(create.disabled)create.textContent="已写到当前阅读进度";
+    create.onclick=function(b,btn){return function(){createStageSummary(b,btn)}}(bookRec,create);
+    var oneExport=document.createElement("button");oneExport.textContent="导出本书 Markdown";oneExport.onclick=function(b,n,c){return function(){exportOneBookMarkdown(b,n,c)}}(bookRec,ns,cs);
+    actions.append(create,oneExport);article.append(title,meta,actions);
+    if(journals.length){
+      var journalHeading=document.createElement("h3");journalHeading.className="hh";journalHeading.textContent="魈的阶段心得";article.append(journalHeading);
+      journals.sort(function(a,b){return (b.t||0)-(a.t||0)});
+      journals.forEach(function(journal){
+        var details=document.createElement("details");details.className="journal-fold";
+        var summary=document.createElement("summary");
+        var label=document.createElement("strong");label.textContent=journal.title||"共读日记";
+        var info=document.createElement("span");info.className="fold-meta";info.textContent=(journal.legacy?"历史心得 · ":"")+journalDate(journal.t)+(journal.fromChapter?" · "+journal.fromChapter+(journal.toChapter&&journal.toChapter!==journal.fromChapter?"—"+journal.toChapter:""):"");
+        summary.append(label,info);
+        var body=document.createElement("div");body.className="fold-body";
+        var content=document.createElement("div");content.className="journal-text";content.textContent=journal.text||"";
+        var ops=document.createElement("div");ops.className="note-actions";
+        var remove=document.createElement("button");remove.className="del";remove.textContent="删除这篇心得";
+        remove.onclick=function(j,b){return async function(){
+          if(!confirm("删除这篇心得？对应批注和讨论不会受影响。"))return;
+          b.summaries=(b.summaries||[]).filter(function(x){return x.id!==j.id});
+          if(j.legacy)b.summary="";
+          await dbPut("books",b);await renderNotes();
+        }}(journal,bookRec);
+        ops.append(remove);body.append(content,ops);details.append(summary,body);article.append(details);
+      });
+    }
+    var chapterHeading=document.createElement("h3");chapterHeading.className="hh";chapterHeading.textContent="章节批注与讨论";article.append(chapterHeading);
+    var groups=groupChapterEntries(ns,cs),order=new Map(((file&&file.chapters)||[]).map(function(ch){return [ch.label,ch.startPi]}));
+    var sorted=Array.from(groups.entries()).sort(function(a,b){
+      return (order.has(a[0])?order.get(a[0]):Number.MAX_SAFE_INTEGER)-(order.has(b[0])?order.get(b[0]):Number.MAX_SAFE_INTEGER);
+    });
+    for(var pair of sorted){
+      var chapter=pair[0],items=pair[1],details=document.createElement("details");details.className="note-fold";
+      var summary=document.createElement("summary");
+      var label=document.createElement("strong");label.textContent=chapter;
+      var counts=document.createElement("span");counts.className="fold-meta";counts.textContent=items.filter(function(x){return x.kind==="note"}).length+" 条批注 · "+items.filter(function(x){return x.kind==="chat"}).length+" 次讨论";
+      summary.append(label,counts);
+      var body=document.createElement("div");body.className="fold-body";
+      items.forEach(function(entry){
+        var x=entry.item,div=document.createElement("div");div.className="ent";
+        var remove=document.createElement("button");remove.className="del";remove.textContent="删除";
+        remove.onclick=function(e,item){return async function(){
+          if(!confirm(e.kind==="note"?"删除这条批注？":"删除这次讨论？"))return;
+          await dbDel(e.kind==="note"?"notes":"chats",item.id);await renderNotes();
+        }}(entry,x);
+        div.append(remove);
+        if(x.quote){
+          var quote=document.createElement("q");quote.textContent=x.quote;div.append(quote);
+          var source=document.createElement("div");source.className="src";source.textContent="出自《"+bookRec.title+"》"+(x.ch?" · "+x.ch:"");div.append(source);
+        }
+        var bodyText=document.createElement("div");
+        if(entry.kind==="note"){bodyText.className="mine";bodyText.textContent=(x.by==="me"?"我：":"魈：")+x.note}
+        else{bodyText.style.whiteSpace="pre-wrap";bodyText.textContent="（讨论）"+(x.call||S.call)+"："+x.q+"\n魈："+x.a}
+        div.append(bodyText);body.append(div);
+      });
+      details.append(summary,body);article.append(details);
+    }
+    box.append(article);
+  }
+  if(!hasAny){var empty=document.createElement("p");empty.className="notes-empty";empty.textContent="还没有阅读笔记。去书架打开一本书，读到一段值得停下来的地方，魈就会开始写。";box.append(empty)}
+}
+function exportOneBookMarkdown(bookRec,ns,cs){
+  var data=makeBookMarkdown(bookRec,ns,cs);
+  saveFile(new Blob([data],{type:"text/markdown;charset=utf-8"}),bookRec.title+"-阅读笔记.md");
+}
+async function exportAllNotesMarkdown(){
+  var books=await dbAll("books"),result="# 魈的伴读书房｜全部阅读笔记\n\n";
+  for(var bookRec of books){
+    await ensureChapterIndex(bookRec);
+    var ns=(await dbAll("notes")).filter(function(n){return n.bookId===bookRec.id});
+    var cs=(await dbAll("chats")).filter(function(c){return c.bookId===bookRec.id});
+    if(!ns.length&&!cs.length&&!summaryEntries(bookRec).length)continue;
+    result+=makeBookMarkdown(bookRec,ns,cs)+"\n\n";
+  }
+  saveFile(new Blob([result],{type:"text/markdown;charset=utf-8"}),"魈的伴读书房-全部阅读笔记.md");
+}
+
 
 function initProf(){
   let cur=S.profiles[0];
@@ -949,15 +1182,17 @@ async function saveFile(blob,name){
 async function exportAll(){
   const out=$("#bk-out"),withBooks=$("#bk-books").checked,withKey=$("#bk-key").checked;out.textContent="正在打包……";
   try{
-    const z=new JSZip(),books=await dbAll("books"),notes=await dbAll("notes"),chats=await dbAll("chats"),mem=await dbAll("mem");
+    const z=new JSZip(),books=await dbAll("books"),notes=await dbAll("notes"),chats=await dbAll("chats"),mem=await dbAll("mem"),font=await dbGet("files","font").catch(()=>null);
     const set=JSON.parse(JSON.stringify(S));if(!withKey)set.profiles.forEach(p=>p.key="");
     const meta=books.map(b=>{const m=Object.assign({},b);delete m.cover;m.coverType=b.cover?b.cover.type:"";return m});
-    z.file("data.json",JSON.stringify({v:1,t:Date.now(),settings:set,books:meta,notes,chats,mem}));
+    z.file("data.json",JSON.stringify({v:2,t:Date.now(),settings:set,books:meta,notes,chats,mem,fontMeta:font?{name:font.name||"自定义字体"}:null}));
+    if(font&&font.data)z.file("font/custom-font.bin",font.data);
     for(const b of books){if(b.cover)z.file("covers/"+b.id,b.cover);if(withBooks){const f=await dbGet("files",b.id);if(f)z.file("books/"+b.id+".epub",f.data)}}
     const blob=await z.generateAsync({type:"blob"});
     const d=new Date(),ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
     await saveFile(blob,"xiao-reader-backup-"+ds+".zip");
-    out.textContent="✓ 已导出："+books.length+" 本书、"+notes.length+" 条批注、"+chats.length+" 次讨论"+(withBooks?"（含书籍文件）":"（不含书籍文件）");
+    const summaryCount=books.reduce((n,b)=>n+(b.summaries||[]).length+(b.summary&&!((b.summaries||[]).some(x=>x.legacy))?1:0),0);
+    out.textContent="✓ 已导出："+books.length+" 本书、"+notes.length+" 条批注、"+chats.length+" 次讨论、"+summaryCount+" 篇心得"+(withBooks?"（含 EPUB）":"（不含 EPUB）")+(font&&font.data?"（含自定义字体）":"");
   }catch(e){out.textContent="✗ 导出失败："+e.message}
 }
 async function importAll(file){
@@ -972,6 +1207,8 @@ async function importAll(file){
       if(t){map[b.id]=t.id;
         if(bf&&t.missing){await dbPut("files",{id:t.id,data:await bf.async("arraybuffer")});t.missing=false}
         t.annTo=Math.max(t.annTo||0,b.annTo||0);t.annOff=Math.max(t.annOff||0,b.annOff||0);t.annP=Math.max(t.annP||0,b.annP||0);if(b.summary&&!t.summary)t.summary=b.summary;
+        const merged=[...(t.summaries||[])];(b.summaries||[]).forEach(s=>{if(!merged.some(x=>x.id===s.id))merged.push(s)});if(merged.length)t.summaries=merged;
+        if(Number.isInteger(b.summaryCursorPi))t.summaryCursorPi=Math.max(t.summaryCursorPi||0,b.summaryCursorPi);
         if((b.pct||0)>(t.pct||0)){t.pct=b.pct;t.pos=b.pos}
         await dbPut("books",t);
       }else{
@@ -983,8 +1220,11 @@ async function importAll(file){
     }
     for(const n of d.notes||[]){n.bookId=map[n.bookId]||n.bookId;await dbPut("notes",n)}
     for(const c of d.chats||[]){c.bookId=map[c.bookId]||c.bookId;await dbPut("chats",c)}
-    for(const m of d.mem||[]){m.bookId=m.bookId?(map[m.bookId]||m.bookId):"";await dbPut("mem",m)}mems=await dbAll("mem");
-    let msg="✓ 已导入："+(d.books||[]).length+" 本书、"+(d.notes||[]).length+" 条批注、"+(d.chats||[]).length+" 次讨论";
+    for(const m of d.mem||[]){m.bookId=m.bookId?(map[m.bookId]||m.bookId):"";await dbPut("mem",m)}
+    const fontFile=z.file("font/custom-font.bin");if(fontFile){await dbPut("files",{id:"font",name:(d.fontMeta&&d.fontMeta.name)||"自定义字体",data:await fontFile.async("arraybuffer")});await loadCustom()}
+    mems=await dbAll("mem");
+    const summaryCount=(d.books||[]).reduce((n,b)=>n+(b.summaries||[]).length,0);
+    let msg="✓ 已导入："+(d.books||[]).length+" 本书、"+(d.notes||[]).length+" 条批注、"+(d.chats||[]).length+" 次讨论、"+summaryCount+" 篇阶段心得"+(fontFile?"及自定义字体":"");
     if(d.settings&&confirm("同时恢复备份里的设置（接口、提示词、称呼等）吗？本机已填的 API Key 会保留。")){
       const ns=d.settings;(ns.profiles||[]).forEach(p=>{if(!p.key){const l=S.profiles.find(x=>x.id===p.id);if(l)p.key=l.key}});
       Object.assign(S,ns);save();msg+="，设置已恢复";out.textContent=msg+"。页面即将刷新……";setTimeout(()=>location.reload(),1200);return;
