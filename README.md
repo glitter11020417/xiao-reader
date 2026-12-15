@@ -61,3 +61,7 @@
   * 批注与讨论可分别指定不同的接口和模型
 
 * * *
+v12版本更新：1. EPUB iframe 中的紫色便签，在 iOS touchend 时直接打开详情卡片；桌面端继续使用 click。
+2. 移除“长按便签直接跳聊天”的旧逻辑，统一先打开详情卡片，再由用户点“和魈聊聊这条”。
+3. 原文选区工具条增加 touchend 后的多次兜底读取，并使用 iframe window.getSelection()，降低 iOS 上 selectionchange 时序差异造成的漏触发。
+4. Service Worker 缓存名由 v11 更新为 v12，帮助已安装的主屏幕 Web App 获取新版本。
