@@ -292,7 +292,7 @@ const PRESETS=[["Anthropic","anthropic","https://api.anthropic.com"],["Google Ge
 let S={call:"旅行者",ahead:20,profiles:[],aP:"",aM:"",cP:"",cM:"",p:{},flow:"paged",spread:"auto",nfont:"kai",dens:"mid",from:"cur",autoMem:true,memLv:"std",auto:true,unit:"para",aheadG:80,theme:"green",font:"song",fsz:20,lh:1.8,ps:0.6,mg:22};
 try{const o=JSON.parse(localStorage.getItem("xr:set")||"{}");Object.assign(S,o);
   if(!S.profiles||!S.profiles.length){const id=uid();S.profiles=[{id,name:"Anthropic",type:"anthropic",url:"https://api.anthropic.com",key:o.key||"",models:["claude-haiku-5-5","claude-sonnet-5-5","claude-opus-5-5"],tm:""}];S.aP=S.cP=id;S.aM=o.mA||"claude-haiku-5-5";S.cM=o.mC||"claude-sonnet-5-5"}}catch(e){}
-const FAMS={song:'"XSerif","Songti SC","STSong","SimSun",serif',hei:'-apple-system,"PingFang SC","Heiti SC","Microsoft YaHei",sans-serif',kai:'"Kaiti SC","STKaiti","KaiTi","XSerif",serif',custom:'"XCustom","XSerif",serif'};
+const FAMS={song:'"XSerif","Songti SC","STSong","SimSun",serif',hei:'-apple-system,"PingFang SC","Heiti SC","Microsoft YaHei",sans-serif',kai:'"XKai","Kaiti SC","STKaiti","KaiTi","楷体","XSerif",serif',custom:'"XCustom","XSerif",serif'};
 const applyTheme=()=>{document.documentElement.dataset.theme=S.theme||"green";if(typeof styleReader==="function")styleReader()};
 const save=()=>{try{localStorage.setItem("xr:set",JSON.stringify(S))}catch(e){}};
 const P=k=>(S.p&&S.p[k])||DEF[k];
@@ -396,6 +396,7 @@ async function openBook(id){
     rend.hooks.content.register(c=>{
       insertNotes(c);
       c.addStylesheetCss(fontCss(),"xfont");
+      try{const st=c.document.getElementById("xiao-reader-fonts")||c.document.createElement("style");st.id="xiao-reader-fonts";st.textContent=fontCss();if(!st.parentNode)c.document.head.appendChild(st)}catch(e){}
       if(!kaiChecked&&S.nfont==="kai"){kaiChecked=true;Promise.resolve().then(()=>c.window.document.fonts.load('16px XKai','魈')).then(r=>{if(!r.length)kaiWarn()}).catch(()=>kaiWarn())}
 
       // 只在 EPUB iframe 内处理翻页手势。引用和批注查看统一由外层页面按钮完成，
@@ -439,7 +440,7 @@ async function prepare(f){
   }
   if(!f.locs){f.locs=book.locations.save();dirty=true}
   if(dirty)await dbPut("files",f);
-  try{const nav=await book.loaded.navigation;(function w(a){a.forEach(t=>{tmap[t.href.split("#")[0]]=t.label.trim();w(t.subitems||[])})})(nav.toc)}catch(e){}
+  try{const nav=await book.loaded.navigation;(function w(a){a.forEach(t=>{if(t.href&&t.label)tmap[normalizeEpubHref(t.href)]=String(t.label).trim();w(t.subitems||[])})})(nav.toc)}catch(e){}
   const l=rend.currentLocation();if(l&&l.start)pct=l.start.percentage||pct;
   buildParas();
   if(cur.annP===undefined){const L=fullText.length;annP=cur.annOff?pIdx(cur.annOff):(cur.annTo?pIdx(Math.floor(cur.annTo*L)):0)}
@@ -455,7 +456,7 @@ function onRel(l){
   if(!ready)return;annState();check();
 }
 let TIMEOUT=180000;const MAXC=36000,PUNC=/[\s\p{P}\p{S}]/u,BSEL="p,h1,h2,h3,h4,h5,h6,li,blockquote,div,pre,dd,dt",DENS={sparse:8,mid:4,dense:2};
-const NFAM={kai:'"XKai","Kaiti SC","STKaiti","KaiTi","楷体","XSerif","Songti SC",serif',song:'"XSerif","Songti SC","STSong",serif',custom:'"XCustom","XKai","XSerif",serif'};
+const NFAM={kai:'"XKai","Kaiti SC","STKaiti","KaiTi","楷体","XSerif","Songti SC",serif',song:'"XSerif","Songti SC","STSong","SimSun",serif',custom:'"XCustom","XKai","XSerif",serif'};
 const noteStyle=()=>'display:block;margin:.5em 0 1.1em 1.6em;padding:.55em .9em .65em;background:linear-gradient(135deg,#f1e9fd,#e3d5f5);color:#43335f;border-radius:3px 3px 3px 14px;box-shadow:2px 3px 7px rgba(70,45,110,.25);font-family:'+(NFAM[S.nfont]||NFAM.kai)+';font-size:.86em;line-height:1.75;text-indent:0;transform:rotate(-.35deg);break-inside:avoid;-webkit-column-break-inside:avoid;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:default';
 function buildParas(){paras=[];let s0=0;for(const t of fullText.split("\n")){paras.push({s:s0,e:s0+t.length});s0+=t.length+1}if(!paras.length)paras=[{s:0,e:0}]}
 function pIdx(off){let lo=0,hi=paras.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(paras[m].s<=off)lo=m;else hi=m-1}return lo}
@@ -498,7 +499,9 @@ function check(){
   if(annP>=paras.length||annP-curP>th)return;
   annotate(false);
 }
-const chapterOf=cfi=>{try{const h=book.spine.get(cfi).href,k=Object.keys(tmap).find(k=>h.endsWith(k)||k.endsWith(h));return k?tmap[k]:""}catch(e){return""}};
+const normalizeEpubHref=href=>{try{let x=decodeURIComponent(String(href||"").split("#")[0].split("?")[0]).replace(/\\/g,"/");x=x.replace(/^https?:\\/\\/[^/]+/i,"").replace(/^\\.\\//,"");return x.replace(/\\/{2,}/g,"/").replace(/^\\//,"").toLowerCase()}catch(e){return String(href||"").split("#")[0].toLowerCase()}};
+const hrefMatches=(a,b)=>{const x=normalizeEpubHref(a),y=normalizeEpubHref(b);return !!(x&&y&&(x===y||x.endsWith("/"+y)||y.endsWith("/"+x)))};
+const chapterOf=cfi=>{try{const h=book.spine.get(cfi).href,k=Object.keys(tmap).find(k=>hrefMatches(h,k));return k?tmap[k]:""}catch(e){return""}};
 let kaiFail=false,kaiChecked=false;
 function kaiWarn(){kaiFail=true;annState();status("提示：内置楷体没有加载成功，便签暂时用宋体显示。可到「设置 → 阅读」点「检测内置字体文件」查看原因。")}
 function annState(){
@@ -659,7 +662,7 @@ $("#back").onclick=()=>{extractMemory();$("#v-read").style.display="none";$("#fa
 $("#nt").onclick=()=>{$("#side").classList.toggle("hide");setTimeout(fit,60)};
 const bump=d=>{S.fsz=Math.max(12,Math.min(40,S.fsz+d));save();styleReader()};
 $("#fp").onclick=()=>bump(2);$("#fm").onclick=()=>bump(-2);
-const fontCss=()=>{const u=f=>new URL(f,location.href).href;return '@font-face{font-family:"XSerif";src:url("'+u("songti-regular.woff2")+'") format("woff2");font-display:swap}@font-face{font-family:"XKai";src:url("'+u("kaiti-regular.woff2")+'") format("woff2"),url("'+u("kaiti-regular.ttf")+'") format("truetype");font-display:swap}xnote::before{content:"魈 · ";color:#8a6bb8;font-size:.9em}xnote[data-by="me"]::before{content:"我 · ";color:#6b7d8b;font-size:.9em}'+(customUrl?'@font-face{font-family:"XCustom";src:url("'+customUrl+'")}':"")};
+const fontCss=()=>{const u=f=>new URL(f,location.href).href;return '@font-face{font-family:"XSerif";src:url("'+u("songti-regular.woff2")+'") format("woff2");font-style:normal;font-weight:400;font-display:swap}@font-face{font-family:"XKai";src:url("'+u("kaiti-regular.woff2")+'") format("woff2"),url("'+u("kaiti-regular.ttf")+'") format("truetype");font-style:normal;font-weight:400;font-display:swap}xnote::before{content:"魈 · ";color:#8a6bb8;font-size:.9em}xnote[data-by="me"]::before{content:"我 · ";color:#6b7d8b;font-size:.9em}'+(customUrl?'@font-face{font-family:"XCustom";src:url("'+customUrl+'")}':"")};
 function styleReader(first){
   if(!rend)return;
   const cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue("--ink").trim(),ac=cs.getPropertyValue("--accent").trim();
@@ -856,18 +859,19 @@ $("#mk").onclick=async()=>{
 function paragraphAtFraction(text,fraction){
   if(!text)return 0;
   var offset=Math.max(0,Math.min(text.length,Math.floor((+fraction||0)*text.length)));
-  return Math.max(0,text.slice(0,offset).split("\n").length-1);
+  return Math.max(0,text.slice(0,offset).split("\\n").length-1);
 }
 function chapterAtParagraph(file,pi){
   var chapters=(file&&file.chapters)||[],hit=null;
   chapters.forEach(function(ch){if(ch.startPi<=pi&&(!hit||ch.startPi>=hit.startPi))hit=ch});
   return hit?hit.label:"未归档章节";
 }
+function isGenericChapter(label){return /^章节\\s*\\d+$/i.test(String(label||"").trim())}
 async function ensureChapterIndex(bookRec){
   var file=await dbGet("files",bookRec.id).catch(function(){return null});
   if(!file)return null;
-  if((!Array.isArray(file.chapters)||!file.chapters.length)&&Array.isArray(file.sp)){
-    var toc={},temp=null;
+  if(file.chapterIndexVersion!==2||!Array.isArray(file.chapters)||!file.chapters.length){
+    var toc=[],temp=null;
     try{
       if(file.data&&typeof ePub==="function"){
         temp=ePub(file.data.slice(0),{openAs:"binary"});
@@ -875,40 +879,48 @@ async function ensureChapterIndex(bookRec){
         var nav=await temp.loaded.navigation;
         var walk=function(items){
           (items||[]).forEach(function(item){
-            var href=String(item.href||"").split("#")[0];
-            if(href)toc[href]=String(item.label||"").trim();
+            if(item.href&&item.label)toc.push({href:item.href,label:String(item.label).trim()});
             walk(item.subitems||[]);
           });
         };
         walk(nav.toc||[]);
       }
     }catch(err){console.warn("chapter index",err)}
-    var count=file.text?file.text.split("\n").length:1;
+    var count=file.text?file.text.split("\\n").length:1;
     var spine=(temp&&temp.spine&&temp.spine.spineItems)||[],rows=[];
-    for(var i=0;i<file.sp.length;i++){
-      var start=Number(file.sp[i]);
-      if(!Number.isFinite(start))continue;
+    for(var i=0;i<(file.sp||[]).length;i++){
+      var startPi=Number(file.sp[i]);
+      if(!Number.isFinite(startPi))continue;
       var item=spine.find(function(x){return x.index===i});
-      var href=item?String(item.href||"").split("#")[0]:"";
-      var key=Object.keys(toc).find(function(k){return href&&(href.endsWith(k)||k.endsWith(href))});
-      rows.push({index:i,startPi:Math.max(0,start),label:(key&&toc[key])||("章节 "+(rows.length+1))});
+      var href=item?item.href:"";
+      var matches=toc.filter(function(t){return hrefMatches(href,t.href)});
+      matches.sort(function(a,b){return normalizeEpubHref(b.href).length-normalizeEpubHref(a.href).length});
+      var label=matches.length?matches[0].label:"未归档章节";
+      rows.push({index:i,startPi:Math.max(0,startPi),label:label});
     }
     rows.sort(function(a,b){return a.startPi-b.startPi||a.index-b.index});
     rows.forEach(function(x,i){x.endPi=i+1<rows.length?Math.max(x.startPi,rows[i+1].startPi-1):Math.max(x.startPi,count-1)});
     file.chapters=rows;
-    if(rows.length)await dbPut("files",file);
+    file.chapterIndexVersion=2;
+    await dbPut("files",file);
     try{if(temp&&temp.destroy)temp.destroy()}catch(err){}
   }
   var oldNotes=await dbAll("notes");
   for(var n of oldNotes){
-    if(n.bookId===bookRec.id&&!n.ch&&Number.isFinite(n.pi)){n.ch=chapterAtParagraph(file,n.pi);await dbPut("notes",n)}
+    if(n.bookId===bookRec.id&&Number.isFinite(n.pi)&&(!n.ch||isGenericChapter(n.ch))){
+      var corrected=chapterAtParagraph(file,n.pi);
+      if(n.ch!==corrected){n.ch=corrected;await dbPut("notes",n)}
+    }
   }
   var oldChats=await dbAll("chats");
   for(var c of oldChats){
     if(c.bookId!==bookRec.id)continue;
     var changed=false;
     if(!Number.isFinite(c.pi)&&file.text){c.pi=paragraphAtFraction(file.text,c.pct||0);changed=true}
-    if(!c.ch&&Number.isFinite(c.pi)){c.ch=chapterAtParagraph(file,c.pi);changed=true}
+    if(Number.isFinite(c.pi)&&(!c.ch||isGenericChapter(c.ch))){
+      var chatChapter=chapterAtParagraph(file,c.pi);
+      if(c.ch!==chatChapter){c.ch=chatChapter;changed=true}
+    }
     if(changed)await dbPut("chats",c);
   }
   return file;
