@@ -354,18 +354,22 @@ async function openBook(id){
       c.addStylesheetCss(fontCss(),"xfont");
       if(!kaiChecked&&S.nfont==="kai"){kaiChecked=true;Promise.resolve().then(()=>c.window.document.fonts.load('16px XKai','魈')).then(r=>{if(!r.length)kaiWarn()}).catch(()=>kaiWarn())}
 
-      // EPUB 内容运行在自己的 iframe 文档中；iOS 上直接监听 touchend，
-      // 不把便签点击完全押在 Safari 合成的 click 事件上。
+      // EPUB 内容位于独立 iframe。正文选区由 document/window 监听；
+      // 每张 xnote 则在创建时直接绑定触摸事件，避免 iOS 对 iframe 冒泡事件处理不一致。
       const d=c.document;
-      let x0=0,y0=0,t0=0,selTimer=null,lastNoteTouchId="",lastNoteTouchAt=0;
+      let x0=0,y0=0,t0=0,selTimer=null;
 
       function readSelection(){
         let selection=null,t="";
-        try{selection=c.window.getSelection?c.window.getSelection():d.getSelection();t=selection?selection.toString().trim():""}catch(e){}
+        try{
+          selection=c.window.getSelection?c.window.getSelection():d.getSelection();
+          t=selection?selection.toString().trim():"";
+        }catch(e){}
         if(!t||t.length<2){
           pendingSel="";pendingPi=-1;$("#qb").style.display="none";return;
         }
         try{
+          if(!selection.rangeCount)throw new Error("empty selection");
           const r=selection.getRangeAt(0);
           let el=r.startContainer;el=el.nodeType===1?el:el.parentElement;
           const bl=leafBlocks(d);
@@ -378,43 +382,36 @@ async function openBook(id){
       }
       function queueSelectionRead(){
         clearTimeout(selTimer);
-        selTimer=setTimeout(readSelection,180);
+        selTimer=setTimeout(readSelection,120);
       }
-
-      // selectionchange 负责拖动选区手柄时更新；touchend 是 iOS 的兜底读取。
       d.addEventListener("selectionchange",queueSelectionRead);
       c.window.addEventListener("selectionchange",queueSelectionRead);
 
-      function noteTarget(target){return target&&target.closest?target.closest("xnote"):null}
-      d.addEventListener("click",e=>{
-        const x=noteTarget(e.target);if(!x)return;
-        const id=x.getAttribute("data-id");
-        // touchend 已经处理过的触摸点击，不再重复打开。
-        if(id===lastNoteTouchId&&Date.now()-lastNoteTouchAt<900)return;
-        showNote(id);
-      });
+      // iOS 的正文长按仍保留系统选文菜单；网页自己的谈谈/批注工具条独立出现。
+      // contextmenu 事件触发后再读一次选区，兼容 selectionchange 时序较晚的情况。
+      d.addEventListener("contextmenu",e=>{
+        const x=e.target&&e.target.closest?e.target.closest("xnote"):null;
+        if(x){e.preventDefault();e.stopPropagation();showNote(x.getAttribute("data-id"));}
+        else {setTimeout(readSelection,0);setTimeout(readSelection,180);}
+      },true);
+
       d.addEventListener("touchstart",e=>{
-        const t=e.changedTouches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();
+        const t=e.changedTouches&&e.changedTouches[0];if(!t)return;
+        x0=t.clientX;y0=t.clientY;t0=Date.now();
       },{passive:true});
       d.addEventListener("touchend",e=>{
-        const x=noteTarget(e.target);
-        if(x){
-          const id=x.getAttribute("data-id");
-          lastNoteTouchId=id;lastNoteTouchAt=Date.now();
-          e.preventDefault();
-          showNote(id);
-          return;
-        }
-        // iOS 有时先弹出系统复制/粘贴菜单；本工具的「谈谈／批注」按钮
-        // 独立显示在阅读页面底部，不依赖系统菜单是否提供自定义项。
+        // 对普通正文不阻止默认行为，确保 iOS 原生文本选区仍可使用。
         queueSelectionRead();
-        setTimeout(readSelection,90);
-        setTimeout(readSelection,280);
+        setTimeout(readSelection,80);
+        setTimeout(readSelection,220);
+        setTimeout(readSelection,420);
         if(S.flow==="scroll")return;
-        const sl=c.window.getSelection();if(sl&&String(sl).length)return;
-        const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+        let sl=null;try{sl=c.window.getSelection()}catch(x){}
+        if(sl&&String(sl).length)return;
+        const t=e.changedTouches&&e.changedTouches[0];if(!t)return;
+        const dx=t.clientX-x0,dy=t.clientY-y0;
         if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<900)go(dx<0?"next":"prev");
-      },{passive:false});
+      },{passive:true});
     });
     styleReader(true);
     rend.on("relocated",onRel);
@@ -459,7 +456,7 @@ function onRel(l){
 }
 let TIMEOUT=180000;const MAXC=36000,PUNC=/[\s\p{P}\p{S}]/u,BSEL="p,h1,h2,h3,h4,h5,h6,li,blockquote,div,pre,dd,dt",DENS={sparse:8,mid:4,dense:2};
 const NFAM={kai:'"XKai","Kaiti SC","STKaiti","KaiTi","楷体","XSerif","Songti SC",serif',song:'"XSerif","Songti SC","STSong",serif',custom:'"XCustom","XKai","XSerif",serif'};
-const noteStyle=()=>'display:block;margin:.5em 0 1.1em 1.6em;padding:.55em .9em .65em;background:linear-gradient(135deg,#f1e9fd,#e3d5f5);color:#43335f;border-radius:3px 3px 3px 14px;box-shadow:2px 3px 7px rgba(70,45,110,.25);font-family:'+(NFAM[S.nfont]||NFAM.kai)+';font-size:.86em;line-height:1.75;text-indent:0;transform:rotate(-.35deg);break-inside:avoid;-webkit-column-break-inside:avoid;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;cursor:pointer';
+const noteStyle=()=>'display:block;margin:.5em 0 1.1em 1.6em;padding:.55em .9em .65em;background:linear-gradient(135deg,#f1e9fd,#e3d5f5);color:#43335f;border-radius:3px 3px 3px 14px;box-shadow:2px 3px 7px rgba(70,45,110,.25);font-family:'+(NFAM[S.nfont]||NFAM.kai)+';font-size:.86em;line-height:1.75;text-indent:0;transform:rotate(-.35deg);break-inside:avoid;-webkit-column-break-inside:avoid;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer';
 function buildParas(){paras=[];let s0=0;for(const t of fullText.split("\n")){paras.push({s:s0,e:s0+t.length});s0+=t.length+1}if(!paras.length)paras=[{s:0,e:0}]}
 function pIdx(off){let lo=0,hi=paras.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(paras[m].s<=off)lo=m;else hi=m-1}return lo}
 function leafBlocks(doc){const bd=doc.querySelector("body")||doc.documentElement||doc;return[...bd.querySelectorAll(BSEL)].filter(e=>!e.querySelector(BSEL)&&e.textContent.replace(/\s+/g," ").trim())}
@@ -485,7 +482,35 @@ function insertNotes(c){
       let el=bl[n.pi-lo];
       if(!el||(n.tx&&!txt(el).startsWith(n.tx))){const j=n.tx?bl.findIndex(b=>txt(b).startsWith(n.tx)):-1;el=j>=0?bl[j]:null}
       if(!el)return;
-      const x=d.createElement("xnote");x.setAttribute("data-id",n.id);x.setAttribute("style",noteStyle());x.textContent=n.note;
+      const x=d.createElement("xnote");
+      x.setAttribute("data-id",n.id);x.setAttribute("style",noteStyle());
+      x.setAttribute("role","button");x.setAttribute("aria-label","打开魈的批注详情");x.tabIndex=0;
+      x.textContent=n.note;
+      // 直接绑定到便签自身：轻触打开详情，长按也打开详情并阻止系统菜单。
+      let lastOpenAt=0,longTimer=null,longFired=false,startX=0,startY=0;
+      const openThisNote=e=>{
+        if(e){if(e.cancelable)e.preventDefault();e.stopPropagation();}
+        const now=Date.now();if(now-lastOpenAt<450)return;
+        lastOpenAt=now;showNote(n.id);
+      };
+      x.addEventListener("touchstart",e=>{
+        const t=e.changedTouches&&e.changedTouches[0];if(!t)return;
+        startX=t.clientX;startY=t.clientY;longFired=false;clearTimeout(longTimer);
+        longTimer=setTimeout(()=>{longFired=true;openThisNote();},520);
+      },{passive:true});
+      x.addEventListener("touchmove",e=>{
+        const t=e.changedTouches&&e.changedTouches[0];
+        if(t&&(Math.abs(t.clientX-startX)>10||Math.abs(t.clientY-startY)>10))clearTimeout(longTimer);
+      },{passive:true});
+      x.addEventListener("touchcancel",()=>clearTimeout(longTimer),{passive:true});
+      x.addEventListener("touchend",e=>{
+        clearTimeout(longTimer);
+        if(longFired){if(e.cancelable)e.preventDefault();e.stopPropagation();return;}
+        openThisNote(e);
+      },{passive:false});
+      x.addEventListener("contextmenu",e=>{e.preventDefault();e.stopPropagation();longFired=true;openThisNote();return false;});
+      x.addEventListener("click",e=>{if(Date.now()-lastOpenAt<700){e.preventDefault();e.stopPropagation();return;}openThisNote(e);});
+      x.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openThisNote(e);}});
       el.parentNode.insertBefore(x,el.nextSibling)});
   }catch(e){console.warn("note",e)}
 }
