@@ -93,9 +93,25 @@ article>h3{font-size:20px;margin:0;font-weight:600}
 body,#v-read{background-image:var(--bgimg,none);background-size:var(--bgsz,auto);background-repeat:var(--bgrp,repeat)}
 .ent .del{float:right;font-size:12px;padding:0 10px;margin-left:10px;line-height:1.7}
 .mk{align-self:flex-start;font-size:12px;padding:0 8px;margin:-4px 0 2px 4px;border:0;background:none;color:var(--mute);cursor:pointer}
-#qb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));display:none;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--accent);border-radius:10px;padding:6px 10px;z-index:85;box-shadow:0 8px 30px rgba(30,50,30,.28);max-width:92vw}
-#qb-t{font-size:13px;color:var(--mute);max-width:36vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#qb button{padding:4px 10px;font-size:14px}
+#reader-tools{display:flex;gap:5px;margin-left:auto;flex-shrink:0}
+#reader-tools button{font-size:12px;padding:3px 8px;white-space:nowrap}
+#st2{min-width:0}
+#quote-panel,#notes-panel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(620px,94vw);max-height:min(78vh,700px);overflow:hidden;background:var(--paper);border:1px solid var(--accent);border-radius:12px;padding:13px 14px;display:none;flex-direction:column;gap:9px;z-index:95;box-shadow:0 10px 34px rgba(25,35,30,.3)}
+#quote-panel.on,#notes-panel.on{display:flex}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.panel-head strong{font-size:16px}
+.panel-help{font-size:12px;color:var(--mute);line-height:1.55;margin:0}
+#quote-list,#near-note-list{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;max-height:23vh;padding:2px}
+.quote-choice,.near-note-choice{display:block;width:100%;text-align:left;white-space:normal;line-height:1.55;padding:8px 10px;font-size:13px;border:1px solid var(--line);background:var(--bg);border-radius:7px}
+.quote-choice.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.quote-field-label{font-size:12px;color:var(--mute);margin-bottom:-6px}
+#quote-text{min-height:100px;max-height:24vh;font-size:14px}
+#quote-note{font-size:14px}
+.near-note-choice{display:flex;flex-direction:column;gap:4px}
+.near-note-choice small{color:var(--mute);font-size:11px}
+#notes-panel{max-height:75vh}
+#near-note-list{max-height:58vh}
+@media(max-width:520px){#reader-tools{gap:4px}#reader-tools button{padding:3px 6px;font-size:11px}#quote-panel,#notes-panel{bottom:calc(8px + env(safe-area-inset-bottom));max-height:82vh}#quote-list{max-height:19vh}#quote-text{min-height:90px}}
 </style>
 </head>
 <body>
@@ -166,7 +182,7 @@ body,#v-read{background-image:var(--bgimg,none);background-size:var(--bgsz,auto)
 
 <section id="v-read">
   <div id="rb"><button id="back">‹ 书架</button><div id="rt"></div><select id="toc" style="width:auto;max-width:170px"><option value="">目录</option></select><button id="pv">‹</button><button id="nx">›</button><button id="fm">A−</button><button id="fp">A+</button><button id="mk" title="添加/移除当前页书签">☆</button><button id="nt">批注</button></div>
-  <div id="st"><span id="as"></span><button id="a-stop" style="display:none;padding:0 12px">停止批注</button><span id="st2"></span></div>
+  <div id="st"><span id="as"></span><button id="a-stop" style="display:none;padding:0 12px">停止批注</button><span id="st2"></span><div id="reader-tools"><button id="qopen" type="button">引用段落</button><button id="nopen" type="button">附近批注</button></div></div>
   <div id="rm"><div id="stage"><div id="viewer"></div><button class="zone" id="zl" style="left:0"></button><button class="zone" id="zr" style="right:0"></button></div>
   <aside id="side"><div id="bmwrap" style="margin-bottom:8px">
   <div style="font-size:14px"><b>书签</b></div>
@@ -182,8 +198,22 @@ body,#v-read{background-image:var(--bgimg,none);background-size:var(--bgsz,auto)
   <button id="c-reset" style="width:100%">清除本书批注并重置</button>
 </div></aside></div>
 </section>
-<div id="qb"><span id="qb-t"></span><button id="qb-chat">谈谈</button><button id="qb-note">批注</button><button id="qb-x">×</button></div>
-<div id="nc"><q id="nc-q"></q><div id="nc-t"></div><div class="btns"><button id="nc-chat">和魈聊聊这条</button><button id="nc-del">删除</button><button id="nc-x">关闭</button></div></div>
+<div id="nc"><q id="nc-q"></q><div id="nc-t"></div><div class="btns"><button id="nc-chat">和魈聊聊这条</button><button id="nc-jump">回到原文</button><button id="nc-del">删除</button><button id="nc-x">关闭</button></div></div>
+<section id="quote-panel" role="dialog" aria-label="引用原文">
+  <div class="panel-head"><strong>选一段原文</strong><button id="quote-close" type="button">关闭</button></div>
+  <p class="panel-help">这里列出当前阅读位置附近的段落。点选一段后，可以在下方文本框里删改，只引用你真正想讨论的句子。</p>
+  <div id="quote-list"></div>
+  <label class="quote-field-label" for="quote-text">引用内容（可自由编辑）</label>
+  <textarea id="quote-text" rows="4" placeholder="先从上方选择一段原文……"></textarea>
+  <label class="quote-field-label" for="quote-note">我的批注（可选，保存便签时填写）</label>
+  <input id="quote-note" placeholder="写下你自己的阅读感受……">
+  <div class="btns"><button id="quote-chat" class="pri" type="button">引用并和魈谈谈</button><button id="quote-save" type="button">保存为我的批注</button></div>
+</section>
+<section id="notes-panel" role="dialog" aria-label="附近批注">
+  <div class="panel-head"><strong>这本书的批注</strong><button id="notes-close" type="button">关闭</button></div>
+  <p class="panel-help">点选列表中的任意一条，就能查看魈的完整批注、引用原文，并继续和他讨论。这里不依赖书页内的长按或点击。</p>
+  <div id="near-note-list"></div>
+</section>
 <div id="toast"></div>
 <button id="fab" aria-label="和魈聊聊">谈</button>
 <section id="chat"><div id="ch"><b>和魈聊聊</b><button id="cx" style="padding:0 9px">×</button></div><div id="cl"></div><div id="qc"></div><div id="cf"><input id="ci" placeholder="想和魈说点什么……"><button class="pri" id="cs">发送</button></div></section>
@@ -331,7 +361,7 @@ $("#file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
   }catch(x){alert("导入失败（"+step+"）："+(x&&x.message||x))}};
 
 let selNote="",mems=[],exCount=0,memBusy=false,tgIdx=null,customUrl="",cur,book,rend,fullText="",total=1,pct=0,annTo=0,annP=0,lastN=0,curP=0,sp=[],paras=[],annMsg="",lastLen=0,annAbort=null,annT0=0,annTick=0,busy=false,failAt=0,ready=false,notes=[],chats=[],sel="",shown=0,fs=110,tmap={},saveT,toastT;
-let pendingSel="",pendingPi=-1;
+let selectedQuotePi=-1;
 const status=t=>$("#st2").textContent=t||"";
 const V=x=>Object.assign({称呼:S.call,书名:cur?cur.title:"",之前的批注:notes.filter(n=>n.pi<=curP).slice(-3).map(n=>n.note).join(" / ")||"（暂无）",近处批注:"",相关原文:"",记忆:memBlock("",true)},x||{});
 const unlocked=()=>notes.filter(n=>n.pct<=pct+1/total);
@@ -342,7 +372,7 @@ async function openBook(id){
   if(!f){alert("这本书的文件不在本机，请用「导入 EPUB」重新导入同一本书，笔记会自动对应。");return}
   notes=(await dbAll("notes")).filter(n=>n.bookId===id).sort((a,b)=>a.pct-b.pct);
   chats=(await dbAll("chats")).filter(c=>c.bookId===id).sort((a,b)=>a.t-b.t);
-  kaiFail=false;kaiChecked=false;tgIdx=null;exCount=0;selNote="";annP=cur.annP||0;lastN=0;curP=0;sp=(f.tv===3&&f.sp)||[];paras=[];pct=cur.pct||0;$("#nc").style.display="none";ready=false;shown=0;sel="";fullText="";
+  kaiFail=false;kaiChecked=false;tgIdx=null;exCount=0;selNote="";annP=cur.annP||0;lastN=0;curP=0;sp=(f.tv===3&&f.sp)||[];paras=[];pct=cur.pct||0;$("#nc").style.display="none";$("#quote-panel").classList.remove("on");$("#notes-panel").classList.remove("on");ready=false;shown=0;sel="";fullText="";selectedQuotePi=-1;
   $("#v-read").style.display="flex";$("#rt").textContent=cur.title;$("#viewer").innerHTML="";$("#fab").style.display="block";
   $("#side").classList.add("hide");
   try{
@@ -354,60 +384,16 @@ async function openBook(id){
       c.addStylesheetCss(fontCss(),"xfont");
       if(!kaiChecked&&S.nfont==="kai"){kaiChecked=true;Promise.resolve().then(()=>c.window.document.fonts.load('16px XKai','魈')).then(r=>{if(!r.length)kaiWarn()}).catch(()=>kaiWarn())}
 
-      // EPUB 内容位于独立 iframe。正文选区由 document/window 监听；
-      // 每张 xnote 则在创建时直接绑定触摸事件，避免 iOS 对 iframe 冒泡事件处理不一致。
+      // 只在 EPUB iframe 内处理翻页手势。引用和批注查看统一由外层页面按钮完成，
+      // 避免依赖 iOS 不稳定的长按、系统选区和 iframe 触摸事件。
       const d=c.document;
-      let x0=0,y0=0,t0=0,selTimer=null;
-
-      function readSelection(){
-        let selection=null,t="";
-        try{
-          selection=c.window.getSelection?c.window.getSelection():d.getSelection();
-          t=selection?selection.toString().trim():"";
-        }catch(e){}
-        if(!t||t.length<2){
-          pendingSel="";pendingPi=-1;$("#qb").style.display="none";return;
-        }
-        try{
-          if(!selection.rangeCount)throw new Error("empty selection");
-          const r=selection.getRangeAt(0);
-          let el=r.startContainer;el=el.nodeType===1?el:el.parentElement;
-          const bl=leafBlocks(d);
-          const k=bl.findIndex(b=>b===el||b.contains(el));
-          pendingPi=k>=0?(sp[c.sectionIndex]||0)+k:-1;
-        }catch(e){pendingPi=-1}
-        pendingSel=t.slice(0,500);
-        $("#qb-t").textContent="「"+(t.length>36?t.slice(0,36)+"…":t)+"」";
-        $("#qb").style.display="flex";
-      }
-      function queueSelectionRead(){
-        clearTimeout(selTimer);
-        selTimer=setTimeout(readSelection,120);
-      }
-      d.addEventListener("selectionchange",queueSelectionRead);
-      c.window.addEventListener("selectionchange",queueSelectionRead);
-
-      // iOS 的正文长按仍保留系统选文菜单；网页自己的谈谈/批注工具条独立出现。
-      // contextmenu 事件触发后再读一次选区，兼容 selectionchange 时序较晚的情况。
-      d.addEventListener("contextmenu",e=>{
-        const x=e.target&&e.target.closest?e.target.closest("xnote"):null;
-        if(x){e.preventDefault();e.stopPropagation();showNote(x.getAttribute("data-id"));}
-        else {setTimeout(readSelection,0);setTimeout(readSelection,180);}
-      },true);
-
+      let x0=0,y0=0,t0=0;
       d.addEventListener("touchstart",e=>{
         const t=e.changedTouches&&e.changedTouches[0];if(!t)return;
         x0=t.clientX;y0=t.clientY;t0=Date.now();
       },{passive:true});
       d.addEventListener("touchend",e=>{
-        // 对普通正文不阻止默认行为，确保 iOS 原生文本选区仍可使用。
-        queueSelectionRead();
-        setTimeout(readSelection,80);
-        setTimeout(readSelection,220);
-        setTimeout(readSelection,420);
         if(S.flow==="scroll")return;
-        let sl=null;try{sl=c.window.getSelection()}catch(x){}
-        if(sl&&String(sl).length)return;
         const t=e.changedTouches&&e.changedTouches[0];if(!t)return;
         const dx=t.clientX-x0,dy=t.clientY-y0;
         if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<900)go(dx<0?"next":"prev");
@@ -456,7 +442,7 @@ function onRel(l){
 }
 let TIMEOUT=180000;const MAXC=36000,PUNC=/[\s\p{P}\p{S}]/u,BSEL="p,h1,h2,h3,h4,h5,h6,li,blockquote,div,pre,dd,dt",DENS={sparse:8,mid:4,dense:2};
 const NFAM={kai:'"XKai","Kaiti SC","STKaiti","KaiTi","楷体","XSerif","Songti SC",serif',song:'"XSerif","Songti SC","STSong",serif',custom:'"XCustom","XKai","XSerif",serif'};
-const noteStyle=()=>'display:block;margin:.5em 0 1.1em 1.6em;padding:.55em .9em .65em;background:linear-gradient(135deg,#f1e9fd,#e3d5f5);color:#43335f;border-radius:3px 3px 3px 14px;box-shadow:2px 3px 7px rgba(70,45,110,.25);font-family:'+(NFAM[S.nfont]||NFAM.kai)+';font-size:.86em;line-height:1.75;text-indent:0;transform:rotate(-.35deg);break-inside:avoid;-webkit-column-break-inside:avoid;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer';
+const noteStyle=()=>'display:block;margin:.5em 0 1.1em 1.6em;padding:.55em .9em .65em;background:linear-gradient(135deg,#f1e9fd,#e3d5f5);color:#43335f;border-radius:3px 3px 3px 14px;box-shadow:2px 3px 7px rgba(70,45,110,.25);font-family:'+(NFAM[S.nfont]||NFAM.kai)+';font-size:.86em;line-height:1.75;text-indent:0;transform:rotate(-.35deg);break-inside:avoid;-webkit-column-break-inside:avoid;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:default';
 function buildParas(){paras=[];let s0=0;for(const t of fullText.split("\n")){paras.push({s:s0,e:s0+t.length});s0+=t.length+1}if(!paras.length)paras=[{s:0,e:0}]}
 function pIdx(off){let lo=0,hi=paras.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(paras[m].s<=off)lo=m;else hi=m-1}return lo}
 function leafBlocks(doc){const bd=doc.querySelector("body")||doc.documentElement||doc;return[...bd.querySelectorAll(BSEL)].filter(e=>!e.querySelector(BSEL)&&e.textContent.replace(/\s+/g," ").trim())}
@@ -484,33 +470,10 @@ function insertNotes(c){
       if(!el)return;
       const x=d.createElement("xnote");
       x.setAttribute("data-id",n.id);x.setAttribute("style",noteStyle());
-      x.setAttribute("role","button");x.setAttribute("aria-label","打开魈的批注详情");x.tabIndex=0;
+      x.setAttribute("aria-label","批注内容；请使用阅读工具栏中的「附近批注」查看详情");
+      if(n.by==="me")x.setAttribute("data-by","me");
       x.textContent=n.note;
-      // 直接绑定到便签自身：轻触打开详情，长按也打开详情并阻止系统菜单。
-      let lastOpenAt=0,longTimer=null,longFired=false,startX=0,startY=0;
-      const openThisNote=e=>{
-        if(e){if(e.cancelable)e.preventDefault();e.stopPropagation();}
-        const now=Date.now();if(now-lastOpenAt<450)return;
-        lastOpenAt=now;showNote(n.id);
-      };
-      x.addEventListener("touchstart",e=>{
-        const t=e.changedTouches&&e.changedTouches[0];if(!t)return;
-        startX=t.clientX;startY=t.clientY;longFired=false;clearTimeout(longTimer);
-        longTimer=setTimeout(()=>{longFired=true;openThisNote();},520);
-      },{passive:true});
-      x.addEventListener("touchmove",e=>{
-        const t=e.changedTouches&&e.changedTouches[0];
-        if(t&&(Math.abs(t.clientX-startX)>10||Math.abs(t.clientY-startY)>10))clearTimeout(longTimer);
-      },{passive:true});
-      x.addEventListener("touchcancel",()=>clearTimeout(longTimer),{passive:true});
-      x.addEventListener("touchend",e=>{
-        clearTimeout(longTimer);
-        if(longFired){if(e.cancelable)e.preventDefault();e.stopPropagation();return;}
-        openThisNote(e);
-      },{passive:false});
-      x.addEventListener("contextmenu",e=>{e.preventDefault();e.stopPropagation();longFired=true;openThisNote();return false;});
-      x.addEventListener("click",e=>{if(Date.now()-lastOpenAt<700){e.preventDefault();e.stopPropagation();return;}openThisNote(e);});
-      x.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openThisNote(e);}});
+      // 紫色便签只负责在书页中呈现。iOS 的可靠交互入口位于外层「附近批注」列表。
       el.parentNode.insertBefore(x,el.nextSibling)});
   }catch(e){console.warn("note",e)}
 }
@@ -590,35 +553,65 @@ async function annotate(manual){
   annState();check();
 }
 let ncId=null;
-function showNote(id){const n=notes.find(x=>x.id===id);if(!n)return;ncId=id;$("#nc-q").textContent=n.quote||"";$("#nc-q").style.display=n.quote?"block":"none";$("#nc-t").textContent="魈："+n.note;$("#nc").style.display="block"}
+function showNote(id){const n=notes.find(x=>x.id===id);if(!n)return;ncId=id;$("#nc-q").textContent=n.quote||"";$("#nc-q").style.display=n.quote?"block":"none";$("#nc-t").textContent=(n.by==="me"?"我：":"魈：")+n.note;$("#nc").style.display="block"}
+function openQuotePanel(){
+  if(!cur||!ready||!paras.length){status("书籍仍在准备中，请稍后再试。");return}
+  const list=$("#quote-list");list.innerHTML="";selectedQuotePi=-1;$("#quote-text").value="";$("#quote-note").value="";
+  const center=Math.max(0,Math.min(curP,paras.length-1));
+  const from=Math.max(0,center-4),to=Math.min(paras.length-1,center+6);
+  for(let pi=from;pi<=to;pi++){
+    const p=paras[pi],txt=fullText.slice(p.s,p.e).trim();if(!txt)continue;
+    const b=document.createElement("button");b.type="button";b.className="quote-choice";
+    b.textContent=(pi===center?"当前位置 · ":"")+(pi+1)+". "+(txt.length>150?txt.slice(0,150)+"……":txt);
+    b.addEventListener("click",()=>{
+      selectedQuotePi=pi;$("#quote-text").value=txt;
+      list.querySelectorAll(".quote-choice").forEach(x=>x.classList.remove("active"));b.classList.add("active");
+    });
+    list.append(b);
+  }
+  $("#quote-panel").classList.add("on");
+}
+function openNotesPanel(){
+  const list=$("#near-note-list");list.innerHTML="";
+  if(!notes.length){const p=document.createElement("p");p.className="panel-help";p.textContent="这本书暂时还没有批注。继续阅读，魈会在值得停下来的地方写下想法。";list.append(p)}
+  else{
+    const arr=[...notes].sort((a,b)=>Math.abs((a.pi||0)-curP)-Math.abs((b.pi||0)-curP));
+    arr.forEach(n=>{
+      const b=document.createElement("button");b.type="button";b.className="near-note-choice";
+      const meta=document.createElement("small");meta.textContent="第 "+((n.pi||0)+1)+" 段"+(n.ch?" · "+n.ch:"");
+      const q=document.createElement("span");q.textContent=n.quote?"「"+n.quote+"」":"（无原文摘录）";
+      const note=document.createElement("span");note.textContent=(n.by==="me"?"我：":"魈：")+"「"+n.note+"」";
+      b.append(meta,q,note);b.addEventListener("click",()=>{$("#notes-panel").classList.remove("on");showNote(n.id)});list.append(b);
+    });
+  }
+  $("#notes-panel").classList.add("on");
+}
+function quoteToChat(){
+  const q=$("#quote-text").value.trim();if(!q){status("请先从上方选择一段原文。");return}
+  sel=q;selNote="";$("#qc").style.display="block";$("#qc").textContent="引用：「"+q+"」";
+  $("#quote-panel").classList.remove("on");$("#chat").classList.add("on");$("#fab").style.display="none";renderChat();$("#ci").focus();
+}
+async function saveQuoteAsNote(){
+  const q=$("#quote-text").value.trim(),note=$("#quote-note").value.trim();
+  if(selectedQuotePi<0||!q){status("请先从上方选择一段原文。");return}
+  if(!note){status("请填写你的批注内容，再保存便签。");$("#quote-note").focus();return}
+  const pi=selectedQuotePi,para=paras[pi]||{s:0,e:0},pc=para.s/(fullText.length||1);
+  const cfi=book.locations.cfiFromPercentage(Math.min(.9999,pc));
+  const rec={id:uid(),bookId:cur.id,pi,pct:pc,quote:q,tx:fullText.slice(para.s,para.s+12),note,by:"me",cfi,ch:chapterOf(cfi),t:Date.now()};
+  notes.push(rec);notes.sort((a,b)=>a.pi-b.pi);await dbPut("notes",rec);
+  rend.getContents().forEach(insertNotes);$("#quote-panel").classList.remove("on");status("✓ 已保存你的批注。可在「附近批注」中查看。");annState();
+}
 $("#nc-x").onclick=()=>$("#nc").style.display="none";
-$("#nc-chat").onclick=()=>{const n=notes.find(x=>x.id===ncId);if(n){sel=n.quote||"";selNote=n.note;$("#qc").style.display="block";$("#qc").textContent="魈的批注：「"+n.note+"」"+(sel?"\n引用原文：「"+(sel.length>60?sel.slice(0,60)+"…":sel)+"」":"");}chatEl.classList.add("on");$("#fab").style.display="none";$("#nc").style.display="none";$("#ci").focus()};
+$("#nc-chat").onclick=()=>{const n=notes.find(x=>x.id===ncId);if(n){sel=n.quote||"";selNote=n.note;$("#qc").style.display="block";$("#qc").textContent=(n.by==="me"?"你写的批注":"魈的批注")+"：「"+n.note+"」"+(sel?"\n引用原文：「"+(sel.length>60?sel.slice(0,60)+"…":sel)+"」":"");}chatEl.classList.add("on");$("#fab").style.display="none";$("#nc").style.display="none";$("#ci").focus()};
 $("#nc-del").onclick=async()=>{const n=notes.find(x=>x.id===ncId);if(!n||!confirm("删除这条批注？"))return;notes=notes.filter(x=>x!==n);await dbDel("notes",n.id);
   rend.getContents().forEach(c=>{const x=c.document.querySelector('xnote[data-id="'+n.id+'"]');if(x)x.remove()});$("#nc").style.display="none";annState()};
-$("#qb-x").onclick=()=>{ $("#qb").style.display="none"; };
-$("#qb-chat").onclick=()=>{
-  if(!pendingSel) return;
-  sel=pendingSel; selNote="";
-  $("#qc").style.display="block"; $("#qc").textContent="引用：「"+sel+"」";
-  $("#chat").classList.add("on"); $("#fab").style.display="none"; $("#ci").focus();
-  $("#qb").style.display="none";
-};
-$("#qb-note").onclick=async()=>{
-  if(!pendingSel||!cur) return;
-  const v=prompt("写一条批注（魈的口吻或你自己的都行）：","");
-  if(!v||!v.trim()) return;
-  const pi=pendingPi>=0?pendingPi:pIdx(pos());
-  const para=paras[pi]||{s:0,e:0};
-  const full=fullText.slice(para.s,para.e);
-  const pc=para.s/(fullText.length||1);
-  const cfi=book.locations.cfiFromPercentage(Math.min(.9999,pc));
-  const rec={id:uid(),bookId:cur.id,pi,pct:pc,quote:full.length>90?full.slice(0,90)+"……":full,tx:full.slice(0,12),note:v.trim(),cfi,ch:chapterOf(cfi),t:Date.now()};
-  notes.push(rec); notes.sort((a,b)=>a.pi-b.pi);
-  await dbPut("notes",rec);
-  rend.getContents().forEach(insertNotes);
-  $("#qb").style.display="none";
-  status("✓ 已写批注");
-};
+$("#qopen").onclick=openQuotePanel;
+$("#nopen").onclick=openNotesPanel;
+$("#quote-close").onclick=()=>$("#quote-panel").classList.remove("on");
+$("#notes-close").onclick=()=>$("#notes-panel").classList.remove("on");
+$("#quote-chat").onclick=quoteToChat;
+$("#quote-save").onclick=saveQuoteAsNote;
+$("#nc-jump").onclick=()=>{const n=notes.find(x=>x.id===ncId);if(n&&n.cfi&&rend)rend.display(n.cfi).catch(()=>status("无法跳转到这条批注的位置。"));$("#nc").style.display="none"};
 const goLabel=()=>(S.from==="start"?"从全书开头批注 ":"从当前段起批注后 ")+(S.unit==="para"?S.aheadG:S.ahead)+" "+(S.unit==="para"?"段":"页");
 async function resetNotes(){
   if(!cur)return;if(busy){status("请先停止当前批注。");return}
@@ -652,7 +645,7 @@ $("#back").onclick=()=>{extractMemory();$("#v-read").style.display="none";$("#fa
 $("#nt").onclick=()=>{$("#side").classList.toggle("hide");setTimeout(fit,60)};
 const bump=d=>{S.fsz=Math.max(12,Math.min(40,S.fsz+d));save();styleReader()};
 $("#fp").onclick=()=>bump(2);$("#fm").onclick=()=>bump(-2);
-const fontCss=()=>{const u=f=>new URL(f,location.href).href;return '@font-face{font-family:"XSerif";src:url("'+u("songti-regular.woff2")+'") format("woff2");font-display:swap}@font-face{font-family:"XKai";src:url("'+u("kaiti-regular.woff2")+'") format("woff2"),url("'+u("kaiti-regular.ttf")+'") format("truetype");font-display:swap}xnote::before{content:"魈 · ";color:#8a6bb8;font-size:.9em}'+(customUrl?'@font-face{font-family:"XCustom";src:url("'+customUrl+'")}':"")};
+const fontCss=()=>{const u=f=>new URL(f,location.href).href;return '@font-face{font-family:"XSerif";src:url("'+u("songti-regular.woff2")+'") format("woff2");font-display:swap}@font-face{font-family:"XKai";src:url("'+u("kaiti-regular.woff2")+'") format("woff2"),url("'+u("kaiti-regular.ttf")+'") format("truetype");font-display:swap}xnote::before{content:"魈 · ";color:#8a6bb8;font-size:.9em}xnote[data-by="me"]::before{content:"我 · ";color:#6b7d8b;font-size:.9em}'+(customUrl?'@font-face{font-family:"XCustom";src:url("'+customUrl+'")}':"")};
 function styleReader(first){
   if(!rend)return;
   const cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue("--ink").trim(),ac=cs.getPropertyValue("--accent").trim();
@@ -875,7 +868,7 @@ async function renderNotes(){
       if(e.n.quote){const q=document.createElement("q");q.textContent=e.n.quote;d.append(q);
         const s=document.createElement("div");s.className="src";s.textContent="出自《"+b.title+"》"+(e.n.ch?"· "+e.n.ch:"");d.append(s)}
       const m=document.createElement("div");
-      if(e.k==="n"){m.className="mine";m.style.color="inherit";m.textContent="魈："+e.n.note}
+      if(e.k==="n"){m.className="mine";m.style.color="inherit";m.textContent=(e.n.by==="me"?"我：":"魈：")+e.n.note}
       else{m.textContent="（讨论）"+S.call+"："+e.n.q+"\n魈："+e.n.a;m.style.whiteSpace="pre-wrap"}
       d.append(m);box.append(d);art.append(d)});
     box.append(art);
@@ -886,7 +879,7 @@ function exportMd(b,ns,cs){
   let s="# 《"+b.title+"》阅读笔记\n\n";if(b.summary)s+="## 札记\n\n"+b.summary+"\n\n";
   [...ns.map(n=>({k:"n",p:n.pct,n})),...cs.map(c=>({k:"c",p:c.pct,n:c}))].sort((x,y)=>x.p-y.p).forEach(e=>{
     if(e.n.quote)s+="> "+e.n.quote+"\n>\n> 出自《"+b.title+"》"+(e.n.ch?"· "+e.n.ch:"")+"\n\n";
-    s+=e.k==="n"?"魈："+e.n.note+"\n\n":"**"+S.call+"**："+e.n.q+"\n\n魈："+e.n.a+"\n\n";s+="---\n\n"});
+    s+=e.k==="n"?(e.n.by==="me"?"我：":"魈：")+e.n.note+"\n\n":"**"+S.call+"**："+e.n.q+"\n\n魈："+e.n.a+"\n\n";s+="---\n\n"});
   saveFile(new Blob([s],{type:"text/markdown"}),b.title+"-阅读笔记.md");
 }
 
