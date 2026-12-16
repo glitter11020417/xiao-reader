@@ -683,7 +683,8 @@ function applyReaderFont(doc){
   var family=FAMS[S.font]||FAMS.song;
   var st=doc.getElementById("xiao-reader-fonts")||doc.createElement("style");
   st.id="xiao-reader-fonts";
-  st.textContent=fontCss()+"\\nhtml, body, body * { font-family: "+family+" !important; }";
+  var noteFamily=NFAM[S.nfont]||NFAM.kai;
+  st.textContent=fontCss()+"\\nhtml, body, body *:not(xnote) { font-family: "+family+" !important; }\\nxnote { font-family: "+noteFamily+" !important; }";
   if(!st.parentNode)(doc.head||doc.documentElement).appendChild(st);
 }
 const go=d=>{if(!rend)return;status("");rend[d]().catch(e=>status("翻页失败："+((e&&e.message)||e)))};
@@ -1274,7 +1275,7 @@ async function loadCustom(){
 }
 function pv(){const n2=$("#r-note-pv");if(n2)n2.setAttribute("style",noteStyle());const e=$("#r-pv");e.style.fontFamily=FAMS[S.font]||FAMS.song;e.style.fontSize=S.fsz+"px";e.style.lineHeight=S.lh;e.querySelectorAll("p").forEach(p=>p.style.margin="0 0 "+S.ps+"em")}
 function initReading(){
-  const sel=(id,k)=>{const e=$("#"+id);e.value=S[k];e.onchange=()=>{S[k]=e.value;save();if(k==="theme")applyTheme();if(k==="font")styleReader();pv()}};
+  const sel=(id,k)=>{const e=$("#"+id);e.value=S[k];e.onchange=()=>{S[k]=e.value;save();if(k==="theme")applyTheme();if(k==="font"||k==="nfont")styleReader();pv()}};
   const rng=(id,k,vid,f)=>{const e=$("#"+id),v=$("#"+vid);e.value=S[k];v.textContent=f(S[k]);e.oninput=()=>{S[k]=+e.value;v.textContent=f(S[k]);save();pv()}};
   sel("r-flow","flow");sel("r-nfont","nfont");sel("r-spread","spread");sel("r-theme","theme");sel("r-font","font");
   rng("r-fsz","fsz","v-fsz",x=>x+" px");rng("r-lh","lh","v-lh",x=>(+x).toFixed(1));rng("r-ps","ps","v-ps",x=>(+x).toFixed(1)+" 行");rng("r-mg","mg","v-mg",x=>x+" px");
