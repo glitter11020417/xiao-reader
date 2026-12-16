@@ -1270,7 +1270,7 @@ async function checkFonts(){
 }
 async function loadCustom(){
   const f=await dbGet("files","font").catch(()=>null);
-  if(f&&f.data){customUrl=URL.createObjectURL(new Blob([f.data]));let st=$("#cf");if(!st){st=document.createElement("style");st.id="cf";document.head.append(st)}
+  if(f&&f.data){if(customUrl)URL.revokeObjectURL(customUrl);customUrl=URL.createObjectURL(new Blob([f.data]));let st=$("#custom-font-style");if(!st){st=document.createElement("style");st.id="custom-font-style";document.head.append(st)}
     st.textContent='@font-face{font-family:"XCustom";src:url("'+customUrl+'")}';$("#r-fname").textContent="已导入："+(f.name||"自定义字体")}
 }
 function pv(){const n2=$("#r-note-pv");if(n2)n2.setAttribute("style",noteStyle());const e=$("#r-pv");e.style.fontFamily=FAMS[S.font]||FAMS.song;e.style.fontSize=S.fsz+"px";e.style.lineHeight=S.lh;e.querySelectorAll("p").forEach(p=>p.style.margin="0 0 "+S.ps+"em")}
