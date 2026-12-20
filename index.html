@@ -35,6 +35,14 @@ textarea{line-height:1.7;resize:vertical}
 h2{font-weight:600;font-size:22px;margin:0 0 4px}
 .sub{color:var(--mute);font-size:14px;margin:0 0 18px}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:24px 20px}
+#shelf-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+.folder-card{min-height:105px;border:1px solid var(--line);border-radius:9px;background:var(--paper);padding:14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;box-shadow:2px 3px 0 var(--line);touch-action:pan-y}
+.folder-card.drop-target{outline:3px solid var(--accent);background:var(--bg)}
+.folder-icon{font-size:27px;line-height:1.2;color:var(--accent)}
+.folder-meta{font-size:12px;color:var(--mute)}
+.bk.dragging{opacity:.45;transform:scale(.97)}
+#shelf-path{font-size:14px;color:var(--mute);margin:0 0 12px}
+#shelf-path button{margin-right:8px}
 .bk{cursor:pointer}
 .cv{aspect-ratio:3/4;background:var(--paper);border:1px solid var(--line);border-radius:3px;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;font-size:15px;box-shadow:3px 3px 0 var(--line)}
 .cv img{width:100%;height:100%;object-fit:cover;margin:-12px;padding:0}
@@ -130,7 +138,7 @@ body,#v-read{background-image:var(--bgimg,none);background-size:var(--bgsz,auto)
 <body>
 <nav id="tabs"><a data-v="shelf">书架</a><a data-v="notes">笔记</a><a data-v="mem">记忆</a><a data-v="set">设置</a></nav>
 
-<section class="page" id="v-shelf"><h2>书架</h2><p class="sub">点一本书，魈就坐到你身边。</p><div id="grid"></div><input id="file" type="file" accept=".epub,application/epub+zip" hidden></section>
+<section class="page" id="v-shelf"><h2>书架</h2><p class="sub">点一本书，魈就坐到你身边。</p><div id="shelf-tools"><button id="folder-add" type="button">＋ 新建文件夹</button></div><div id="shelf-path"></div><div id="grid"></div><input id="file" type="file" accept=".epub,application/epub+zip" hidden></section>
 
 <section class="page" id="v-notes"></section>
 
@@ -339,24 +347,83 @@ function view(n){
 }
 document.querySelectorAll("#tabs a").forEach(a=>a.onclick=()=>view(a.dataset.v));
 
+let shelfFolderId="";
+let shelfDragTimer=null,shelfDragId="",shelfDragActive=false,shelfDragStart=null;
+S.folders=Array.isArray(S.folders)?S.folders:[];
+function shelfFolderName(id){const f=S.folders.find(x=>x.id===id);return f?f.name:"未分类"}
+function shelfSort(list){return list.sort((a,b)=>{
+  const ar=Number(a.opened||0),br=Number(b.opened||0);
+  if(ar||br)return br-ar;
+  return Number(a.added||0)-Number(b.added||0);
+})}
+function shelfFolderCard(folder,books){
+  const d=document.createElement("div");d.className="folder-card";d.dataset.folder=folder.id;
+  const icon=document.createElement("div");icon.className="folder-icon";icon.textContent="▰";
+  const name=document.createElement("strong");name.textContent=folder.name;
+  const meta=document.createElement("div");meta.className="folder-meta";meta.textContent=books.length+" 本书";
+  const actions=document.createElement("div");actions.className="btns";
+  const rename=document.createElement("button");rename.type="button";rename.textContent="重命名";
+  rename.onclick=e=>{e.stopPropagation();const n=prompt("文件夹名称",folder.name);if(n===null)return;const v=n.trim();if(!v)return;if(S.folders.some(x=>x.id!==folder.id&&x.name===v)){alert("已经有同名文件夹了");return}folder.name=v;save();renderShelf()};
+  const del=document.createElement("button");del.type="button";del.textContent="删除文件夹";
+  del.onclick=async e=>{e.stopPropagation();if(!confirm("删除文件夹「"+folder.name+"」？里面的书会回到未分类书架，书籍和笔记不会删除。"))return;for(const b of await dbAll("books"))if(b.folderId===folder.id){delete b.folderId;await dbPut("books",b)}S.folders=S.folders.filter(x=>x.id!==folder.id);save();if(shelfFolderId===folder.id)shelfFolderId="";renderShelf()};
+  actions.append(rename,del);d.append(icon,name,meta,actions);
+  d.onclick=()=>{shelfFolderId=folder.id;renderShelf()};
+  return d;
+}
 async function renderShelf(){
-  const g=$("#grid");g.innerHTML="";
-  const add=document.createElement("div");add.className="bk";add.innerHTML='<div class="cv add">＋ 导入 EPUB</div>';add.onclick=()=>$("#file").click();g.append(add);
-  (await dbAll("books")).sort((a,b)=>(b.opened||b.added)-(a.opened||a.added)).forEach(b=>{
-    const d=document.createElement("div");d.className="bk";
+  const g=$("#grid"),path=$("#shelf-path");g.innerHTML="";path.innerHTML="";
+  const books=await dbAll("books"),folders=S.folders||[];
+  const add=document.createElement("div");add.className="bk";add.innerHTML='<div class="cv add">＋ 导入 EPUB</div>';add.onclick=()=>$("#file").click();
+  if(shelfFolderId){
+    const folder=folders.find(x=>x.id===shelfFolderId);
+    if(!folder){shelfFolderId="";return renderShelf()}
+    const back=document.createElement("button");back.type="button";back.textContent="‹ 全部书架";back.onclick=()=>{shelfFolderId="";renderShelf()};
+    path.append(back,document.createTextNode("文件夹 / "+folder.name));
+    const rename=document.createElement("button");rename.type="button";rename.textContent="重命名";rename.onclick=()=>{const n=prompt("文件夹名称",folder.name);if(n===null)return;const v=n.trim();if(!v)return;if(folders.some(x=>x.id!==folder.id&&x.name===v)){alert("已经有同名文件夹了");return}folder.name=v;save();renderShelf()};path.append(rename);
+  }else{
+    path.textContent="所有文件夹 · 未分类书籍";
+    folders.forEach(folder=>g.append(shelfFolderCard(folder,books.filter(b=>b.folderId===folder.id))));
+  }
+  g.append(add);
+  const shown=shelfSort(books.filter(b=>shelfFolderId?b.folderId===shelfFolderId:!b.folderId));
+  if(!shown.length){const empty=document.createElement("p");empty.className="sub";empty.textContent=shelfFolderId?"这个文件夹还没有书。长按书籍封面可以把书拖进来。":"还没有未分类的书。可以新建文件夹整理书架。";g.append(empty)}
+  shown.forEach(b=>{
+    const d=document.createElement("div");d.className="bk";d.dataset.book=b.id;
     const cv=document.createElement("div");cv.className="cv";
     if(b.cover){const i=document.createElement("img");i.src=URL.createObjectURL(b.cover);cv.append(i)}else cv.textContent=b.title;
     const t=document.createElement("div");t.className="bt";t.textContent=b.title;
     const m=document.createElement("div");m.className="bm";
-    const p=document.createElement("span");p.textContent=b.missing?"缺少书籍文件":"已读 "+Math.round((b.pct||0)*100)+"%";
+    const p=document.createElement("span");p.textContent=b.missing?"缺少书籍文件":(b.opened?"已读 "+Math.round((b.pct||0)*100)+"%":"未读");
     const x=document.createElement("span");x.textContent="删除";x.style.cursor="pointer";
     x.onclick=async e=>{e.stopPropagation();if(!confirm("删除《"+b.title+"》及其全部批注和讨论？（魈的记忆不会被删除，可以在「记忆」页管理）"))return;
       await dbDel("books",b.id);await dbDel("files",b.id);
       for(const n of await dbAll("notes"))if(n.bookId===b.id)await dbDel("notes",n.id);
       for(const c of await dbAll("chats"))if(c.bookId===b.id)await dbDel("chats",c.id);renderShelf()};
-    m.append(p,x);d.append(cv,t,m);d.onclick=()=>b.missing?alert("这本书的 EPUB 文件不在本机（备份里没有包含书籍）。请用「导入 EPUB」重新导入同一本书，笔记会自动对应。"):openBook(b.id);g.append(d);
+    m.append(p,x);d.append(cv,t,m);
+    d.onclick=()=>{if(shelfDragActive){shelfDragActive=false;return}b.missing?alert("这本书的 EPUB 文件不在本机（备份里没有包含书籍）。请用「导入 EPUB」重新导入同一本书，笔记会自动对应。"):openBook(b.id)};
+    let timer=null,dragging=false,startX=0,startY=0;
+    d.addEventListener("pointerdown",e=>{
+      if(e.target===x)return;
+      dragging=false;startX=e.clientX;startY=e.clientY;
+      timer=setTimeout(()=>{dragging=true;shelfDragActive=true;shelfDragId=b.id;d.classList.add("dragging");if(navigator.vibrate)navigator.vibrate(25)},320);
+    });
+    d.addEventListener("pointermove",e=>{if(!dragging&&Math.hypot(e.clientX-startX,e.clientY-startY)>12){clearTimeout(timer);timer=null}});
+    const finish=async e=>{
+      clearTimeout(timer);
+      if(!dragging)return;
+      dragging=false;d.classList.remove("dragging");
+      const target=document.elementFromPoint(e.clientX,e.clientY);
+      const folderEl=target&&target.closest?target.closest("[data-folder]"):null;
+      const folderId=folderEl&&folderEl.dataset.folder;
+      if(folderId&&folderId!==b.folderId){b.folderId=folderId;await dbPut("books",b);toast("已移入「"+shelfFolderName(folderId)+"」")}
+      else if(!folderId&&shelfFolderId&&e.clientY<document.querySelector("#grid").getBoundingClientRect().top){delete b.folderId;await dbPut("books",b)}
+      shelfDragActive=false;shelfDragId="";renderShelf();
+    };
+    d.addEventListener("pointerup",finish);d.addEventListener("pointercancel",finish);
+    g.append(d);
   });
 }
+$("#folder-add").onclick=()=>{const n=prompt("给新文件夹起个名字");if(n===null)return;const name=n.trim();if(!name)return;if(S.folders.some(x=>x.name===name)){alert("已经有同名文件夹了");return}S.folders.push({id:uid(),name,added:Date.now()});save();shelfFolderId="";renderShelf()};
 $("#file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   let step="读取文件";
   try{
