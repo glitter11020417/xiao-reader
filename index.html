@@ -1405,7 +1405,7 @@ async function importAll(file){
       const t=local.find(x=>x.id===b.id)||local.find(x=>x.title===b.title&&(x.author||"")===(b.author||"")),bf=z.file("books/"+b.id+".epub");
       if(t){map[b.id]=t.id;
         if(bf&&t.missing){await dbPut("files",{id:t.id,data:await bf.async("arraybuffer")});t.missing=false}
-        t.annTo=Math.max(t.annTo||0,b.annTo||0);t.annOff=Math.max(t.annOff||0,b.annOff||0);t.annP=Math.max(t.annP||0,b.annP||0);if(b.summary&&!t.summary)t.summary=b.summary;
+        t.annTo=Math.max(t.annTo||0,b.annTo||0);t.annOff=Math.max(t.annOff||0,b.annOff||0);t.annP=Math.max(t.annP||0,b.annP||0);t.fullAnnP=Math.max(t.fullAnnP||0,b.fullAnnP||0);t.fullAnnDone=!!(t.fullAnnDone||b.fullAnnDone);if(b.summary&&!t.summary)t.summary=b.summary;
         const merged=[...(t.summaries||[])];(b.summaries||[]).forEach(s=>{if(!merged.some(x=>x.id===s.id))merged.push(s)});if(merged.length)t.summaries=merged;
         if(Number.isInteger(b.summaryCursorPi))t.summaryCursorPi=Math.max(t.summaryCursorPi||0,b.summaryCursorPi);
         if((b.pct||0)>(t.pct||0)){t.pct=b.pct;t.pos=b.pos}
