@@ -41,7 +41,7 @@ h2{font-weight:600;font-size:22px;margin:0 0 4px}
 .folder-icon{font-size:27px;line-height:1.2;color:var(--accent)}
 .folder-meta{font-size:12px;color:var(--mute)}
 .bk.dragging{opacity:.45;transform:scale(.97)}
-.book-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.book-actions button{font-size:12px;padding:4px 9px}
+.book-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.book-preann{font-size:12px;padding:4px 9px;margin-top:7px}.book-preann:disabled{opacity:.55}.book-actions button{font-size:12px;padding:4px 9px}
 #shelf-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
 #shelf-batch-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
 #shelf-tools .organize-only{display:none}#v-shelf.organizing #shelf-tools .organize-only{display:inline-flex}
@@ -434,7 +434,7 @@ async function renderShelf(){
     const t=document.createElement("div");t.className="bt";t.textContent=b.title;
     const m=document.createElement("div");m.className="bm";
     const p=document.createElement("span");p.textContent=b.missing?"缺少书籍文件":(b.opened?"已读 "+Math.round((b.pct||0)*100)+"%":"未读");
-    const pre=document.createElement("button");pre.type="button";pre.className="book-preann";pre.textContent=b.fullAnnDone?"全书已批完":(Number.isInteger(b.fullAnnP)&&b.fullAnnP>0?"继续预批注":"预批注全书");pre.disabled=!!b.fullAnnDone;pre.onclick=e=>{e.stopPropagation();startFullAnnotation(b.id,false)};
+    const pre=document.createElement("button");pre.type="button";pre.className="book-preann";pre.textContent=b.fullAnnDone?"全书已批完":(Number.isInteger(b.fullAnnP)&&b.fullAnnP>0?"继续预批注":"预批注全书");pre.disabled=!!b.fullAnnDone;pre.onclick=e=>{e.stopPropagation();if(preAnnAbort){preAnnAbort.abort();return}startFullAnnotation(b.id,false)};
     const actions=document.createElement("div");actions.className="book-actions";
     const move=document.createElement("button");move.type="button";move.textContent="移动到…";move.onclick=e=>{e.stopPropagation();openShelfMovePicker(b)};
     const x=document.createElement("button");x.type="button";x.textContent="删除";x.onclick=async e=>{e.stopPropagation();if(await deleteShelfBook(b))renderShelf()};
@@ -763,8 +763,8 @@ async function resetNotes(){
 function stopAnn(){if(!busy)return;if(S.auto){S.auto=false;save();syncAnn()}if(annAbort)annAbort.abort()}
 async function fullMemoryBlock(bookId,title){
   const all=await dbAll("mem"),byT=(a,b)=>(b.t||0)-(a.t||0),global=all.filter(m=>!m.bookId).sort(byT).slice(0,3).reverse(),own=all.filter(m=>m.bookId===bookId).sort(byT).slice(0,12).reverse();
-  const out=[];if(global.length)out.push("（关于"+S.call+"）\\n"+global.map(m=>"- "+m.text).join("\\n"));if(own.length)out.push("（你们共同读《"+title+"》时留下的记忆）\\n"+own.map(m=>"- "+m.text).join("\\n"));
-  return out.length?"【你们之间值得记住的事】\\n"+out.join("\\n"):"";
+  const out=[];if(global.length)out.push("（关于"+S.call+"）\n"+global.map(m=>"- "+m.text).join("\n"));if(own.length)out.push("（你们共同读《"+title+"》时留下的记忆）\n"+own.map(m=>"- "+m.text).join("\n"));
+  return out.length?"【你们之间值得记住的事】\n"+out.join("\n"):"";
 }
 async function startFullAnnotation(bookId,fromStart){
   if(preAnnAbort){alert("已有一本书正在进行全书批注，请先停止当前任务。");return}
@@ -777,7 +777,7 @@ async function startFullAnnotation(bookId,fromStart){
     toast("正在准备《"+rec.title+"》的全书内容……");temp=ePub(file.data.slice(0),{openAs:"binary"});await temp.ready;
     if(file.locs)temp.locations.load(file.locs);else await temp.locations.generate(1000);
     const ps=[],spine=temp.spine.spineItems;
-    for(const it of spine){if(signal.aborted)throw new DOMException("Stopped","AbortError");const doc=await it.load(temp.load.bind(temp));let blocks=leafBlocks(doc).map(e=>e.textContent.replace(/\\s+/g," ").trim()).filter(Boolean);if(!blocks.length)blocks=(doc.textContent||"").split(/\\n+/).map(x=>x.replace(/\\s+/g," ").trim()).filter(Boolean);blocks.forEach(x=>ps.push({text:x,section:it.index}));it.unload()}
+    for(const it of spine){if(signal.aborted)throw new DOMException("Stopped","AbortError");const doc=await it.load(temp.load.bind(temp));let blocks=leafBlocks(doc).map(e=>e.textContent.replace(/\s+/g," ").trim()).filter(Boolean);if(!blocks.length)blocks=(doc.textContent||"").split(/\n+/).map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean);blocks.forEach(x=>ps.push({text:x,section:it.index}));it.unload()}
     if(!ps.length)throw new Error("没有读取到可批注的正文段落。");
     let navMap={};try{const nav=await temp.loaded.navigation;(function walk(items){(items||[]).forEach(x=>{if(x.href&&x.label)navMap[normalizeEpubHref(x.href)]=String(x.label).trim();walk(x.subitems)})})(nav.toc)}catch(e){}
     const chapterFor=pi=>{const it=spine[ps[pi].section],key=Object.keys(navMap).find(h=>hrefMatches(it.href,h));return key?navMap[key]:""};
@@ -787,13 +787,13 @@ async function startFullAnnotation(bookId,fromStart){
       const existing=(await dbAll("notes")).filter(n=>n.bookId===bookId),has=new Set(existing.map(n=>n.pi));
       while(cursor<ps.length&&has.has(cursor))cursor++;
       if(cursor>=ps.length)break;
-      const i0=cursor,i1=Math.min(ps.length-1,i0+19),selected=[];let chars=0;
-      for(let i=i0;i<=i1;i++)if(!has.has(i)){const add=ps[i].text.length+12;if(selected.length&&chars+add>36000)break;selected.push(i);chars+=add}
-      if(!selected.length){cursor=i1+1;continue}
-      const seg=selected.map((pi,j)=>"["+(j+1)+"] "+ps[pi].text).join("\\n"),want=Math.max(3,Math.min(40,Math.round(selected.length/(DENS[S.dens]||4))));
+      const i0=cursor,batchEnd=Math.min(ps.length-1,i0+19),selected=[];let chars=0;
+      for(let i=i0;i<=batchEnd;i++)if(!has.has(i)){const add=ps[i].text.length+12;if(selected.length&&chars+add>36000)break;selected.push(i);chars+=add}
+      if(!selected.length){cursor=batchEnd+1;continue}const i1=selected[selected.length-1]
+      const seg=selected.map((pi,j)=>"["+(j+1)+"] "+ps[pi].text).join("\n"),want=Math.max(3,Math.min(40,Math.round(selected.length/(DENS[S.dens]||4))));
       const prev=existing.filter(n=>n.pi<i0).sort((a,b)=>a.pi-b.pi).slice(-3).map(n=>n.note).join(" / ")||"（暂无）";
-      const vars={称呼:S.call,书名:rec.title,原文:seg,条数:String(want),之前的批注:prev,记忆};let tpl=P("annot");if(!tpl.includes("{{原文}}"))tpl+="\\n\\n原文：\\n{{原文}}";
-      const prompt=fill(P("persona"),vars)+"\\n\\n"+fill(tplWith(tpl,vars,["记忆"]),vars)+FORMAT;
+      const vars={称呼:S.call,书名:rec.title,原文:seg,条数:String(want),之前的批注:prev,记忆};let tpl=P("annot");if(!tpl.includes("{{原文}}"))tpl+="\n\n原文：\n{{原文}}";
+      const prompt=fill(P("persona"),vars)+"\n\n"+fill(tplWith(tpl,vars,["记忆"]),vars)+FORMAT;
       toast("魈正在预批注《"+rec.title+"》：第 "+(i0+1)+"–"+(selected[selected.length-1]+1)+" 段");
       const raw=await llm("A",prompt,Math.min(7000,1500+want*200),signal),a=raw.indexOf("["),z=raw.lastIndexOf("]");if(a<0||z<a)throw new Error("模型没有返回有效的批注 JSON。");
       const arr=JSON.parse(raw.slice(a,z+1));if(!Array.isArray(arr))throw new Error("模型返回格式不正确。");
