@@ -615,7 +615,7 @@ function insertNotes(c){
   }catch(e){console.warn("note",e)}
 }
 function check(){
-  if(!S.auto||!ready||busy||!paras.length||!hasLLM())return;
+  if(!S.auto||!ready||busy||preAnnBookId===cur.id||!paras.length||!hasLLM())return;
   if(Date.now()-failAt<30000)return;
   const th=Math.max(3,Math.floor((lastN||40)/5));
   if(annP>=paras.length||annP-curP>th)return;
@@ -639,6 +639,7 @@ function annState(){
   const g=$("#c-go");if(g){g.disabled=!busy&&!ready;g.textContent=busy?"停止批注":goLabel()}
 }
 async function annotate(manual){
+  if(preAnnAbort&&preAnnBookId===cur.id){status("这本书正在进行全书批注，请先停止全书任务。");return}
   if(busy||!ready)return;
   if(!hasLLM()){status("请先在「设置 → 用途」里选择批注用的接口和模型");annState();return}
   const my=cur,L=fullText.length,N=S.unit==="para"?S.aheadG:S.ahead,i0=manual?(S.from==="start"?0:curP):Math.max(curP,annP);
@@ -771,7 +772,7 @@ async function startFullAnnotation(bookId,fromStart){
   const rec=await dbGet("books",bookId),file=await dbGet("files",bookId);if(!rec||!file||!file.data){alert("这本书的 EPUB 文件不在本机，暂时无法批注。");return}
   if(!hasLLM()){alert("请先在「设置 → 用途」里选择批注用的接口和模型。");return}
   if(fromStart){if(!confirm("从头重新批注《"+rec.title+"》？这会删除这本书现有的魈的批注，讨论记录和记忆会保留。"))return;for(const n of (await dbAll("notes")).filter(n=>n.bookId===bookId&&n.by!=="me"))await dbDel("notes",n.id);rec.fullAnnP=0;rec.fullAnnDone=false;await dbPut("books",rec)}
-  preAnnAbort=new AbortController();const signal=preAnnAbort.signal;let temp=null;
+  preAnnAbort=new AbortController();preAnnBookId=bookId;const signal=preAnnAbort.signal;let temp=null;
   const fullBtn=$("#c-full");if(fullBtn)fullBtn.textContent="停止全书批注";
   try{
     toast("正在准备《"+rec.title+"》的全书内容……");temp=ePub(file.data.slice(0),{openAs:"binary"});await temp.ready;
@@ -804,7 +805,7 @@ async function startFullAnnotation(bookId,fromStart){
     }
     rec.fullAnnP=ps.length;rec.fullAnnDone=true;await dbPut("books",rec);toast("《"+rec.title+"》全书批注完成，本次新增 "+added+" 条。");
   }catch(e){if(e&&e.name==="AbortError")toast("《"+rec.title+"》全书批注已停止，已完成部分和进度均已保存。");else{console.error(e);toast("《"+rec.title+"》批注中断："+(e.message||e)+"；已完成部分已保存。")}}
-  finally{try{if(temp)temp.destroy()}catch(e){}preAnnAbort=null;if(fullBtn)fullBtn.textContent="继续全书批注";renderShelf()}
+  finally{try{if(temp)temp.destroy()}catch(e){}preAnnAbort=null;preAnnBookId="";if(fullBtn)fullBtn.textContent="继续全书批注";renderShelf()}
 }
 function syncAnn(){
   const n=S.unit==="para"?S.aheadG:S.ahead,set=(id,f)=>{const e=$("#"+id);if(e)f(e)};
