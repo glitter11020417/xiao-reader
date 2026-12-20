@@ -762,8 +762,8 @@ async function resetNotes(){
 }
 function stopAnn(){if(!busy)return;if(S.auto){S.auto=false;save();syncAnn()}if(annAbort)annAbort.abort()}
 async function fullMemoryBlock(bookId,title){
-  const all=await dbAll("mem"),byT=(a,b)=>(b.t||0)-(a.t||0),global=all.filter(m=>!m.bookId).sort(byT).slice(0,3).reverse(),own=all.filter(m=>m.bookId===bookId).sort(byT).slice(0,12).reverse();
-  const out=[];if(global.length)out.push("（关于"+S.call+"）\n"+global.map(m=>"- "+m.text).join("\n"));if(own.length)out.push("（你们共同读《"+title+"》时留下的记忆）\n"+own.map(m=>"- "+m.text).join("\n"));
+  const all=await dbAll("mem"),recent=(await dbAll("chats")).filter(c=>c.bookId===bookId&&c.a&&c.a!=="……").sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,4).reverse(),byT=(a,b)=>(b.t||0)-(a.t||0),global=all.filter(m=>!m.bookId).sort(byT).slice(0,3).reverse(),own=all.filter(m=>m.bookId===bookId).sort(byT).slice(0,12).reverse();
+  const out=[];if(global.length)out.push("（关于"+S.call+"）\n"+global.map(m=>"- "+m.text).join("\n"));if(own.length)out.push("（你们共同读《"+title+"》时留下的记忆）\n"+own.map(m=>"- "+m.text).join("\n"));if(recent.length)out.push("（这本书最近的讨论）\n"+recent.map(c=>"- "+S.call+"："+String(c.q||"").slice(0,100)+"\n- 魈："+String(c.a||"").slice(0,140)).join("\n"));
   return out.length?"【你们之间值得记住的事】\n"+out.join("\n"):"";
 }
 async function startFullAnnotation(bookId,fromStart){
