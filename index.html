@@ -348,7 +348,7 @@ function view(n){
 document.querySelectorAll("#tabs a").forEach(a=>a.onclick=()=>view(a.dataset.v));
 
 let shelfFolderId="";
-let shelfDragTimer=null,shelfDragId="",shelfDragActive=false,shelfDragStart=null;
+let shelfDragTimer=null,shelfDragId="",shelfDragActive=false,shelfDragStart=null,shelfSuppressUntil=0;
 S.folders=Array.isArray(S.folders)?S.folders:[];
 function shelfFolderName(id){const f=S.folders.find(x=>x.id===id);return f?f.name:"未分类"}
 function shelfSort(list){return list.sort((a,b)=>{
@@ -400,12 +400,12 @@ async function renderShelf(){
       for(const n of await dbAll("notes"))if(n.bookId===b.id)await dbDel("notes",n.id);
       for(const c of await dbAll("chats"))if(c.bookId===b.id)await dbDel("chats",c.id);renderShelf()};
     m.append(p,x);d.append(cv,t,m);
-    d.onclick=()=>{if(shelfDragActive){shelfDragActive=false;return}b.missing?alert("这本书的 EPUB 文件不在本机（备份里没有包含书籍）。请用「导入 EPUB」重新导入同一本书，笔记会自动对应。"):openBook(b.id)};
+    d.onclick=()=>{if(shelfDragActive||Date.now()<shelfSuppressUntil){shelfDragActive=false;return}b.missing?alert("这本书的 EPUB 文件不在本机（备份里没有包含书籍）。请用「导入 EPUB」重新导入同一本书，笔记会自动对应。"):openBook(b.id)};
     let timer=null,dragging=false,startX=0,startY=0;
     d.addEventListener("pointerdown",e=>{
       if(e.target===x)return;
       dragging=false;startX=e.clientX;startY=e.clientY;
-      timer=setTimeout(()=>{dragging=true;shelfDragActive=true;shelfDragId=b.id;d.classList.add("dragging");if(navigator.vibrate)navigator.vibrate(25)},320);
+      timer=setTimeout(()=>{dragging=true;shelfDragActive=true;shelfSuppressUntil=Date.now()+1200;shelfDragId=b.id;d.classList.add("dragging");if(navigator.vibrate)navigator.vibrate(25)},320);
     });
     d.addEventListener("pointermove",e=>{if(!dragging&&Math.hypot(e.clientX-startX,e.clientY-startY)>12){clearTimeout(timer);timer=null}});
     const finish=async e=>{
@@ -1295,6 +1295,11 @@ async function importAll(file){
     const d=JSON.parse(await dj.async("string"));
     if(!confirm("将合并备份中的书籍、批注和讨论；同一本书已有的内容会被备份覆盖。继续？")){out.textContent="";return}
     const local=await dbAll("books"),map={};let nb=0;
+    // Folder metadata is restored independently of the optional general-settings restore.
+    const incomingFolders=(d.settings&&Array.isArray(d.settings.folders))?d.settings.folders:[];
+    S.folders=Array.isArray(S.folders)?S.folders:[];
+    incomingFolders.forEach(folder=>{if(folder&&folder.id&&!S.folders.some(x=>x.id===folder.id))S.folders.push({id:folder.id,name:String(folder.name||"未命名文件夹"),added:folder.added||Date.now()})});
+    save();
     for(const b of d.books||[]){
       const t=local.find(x=>x.id===b.id)||local.find(x=>x.title===b.title&&(x.author||"")===(b.author||"")),bf=z.file("books/"+b.id+".epub");
       if(t){map[b.id]=t.id;
