@@ -231,7 +231,7 @@ body,#v-read{background-image:var(--bgimg,none);background-size:var(--bgsz,auto)
   <div class="tw"><span>范围</span><input type="number" id="c-n" min="1" max="400"><select id="c-u"><option value="para">段</option><option value="page">页</option></select></div>
   <div class="tw"><span>密度</span><select id="c-d"><option value="sparse">稀疏（约每 8 段 1 条）</option><option value="mid">适中（约每 4 段 1 条）</option><option value="dense">密集（约每 2 段 1 条）</option></select></div>
   <div class="tw"><span>起点</span><select id="c-from"><option value="cur">从当前段开始</option><option value="start">从全书开头</option></select></div>
-  <button class="pri" id="c-go" style="width:100%">立即批注</button>
+  <button class="pri" id="c-go" style="width:100%">立即批注当前范围</button><button id="c-full" style="width:100%">继续全书批注</button><button id="c-restart" style="width:100%">从头重新批注全书</button>
   <button id="c-reset" style="width:100%">清除本书批注并重置</button>
 </div></aside></div>
 </section>
@@ -434,6 +434,7 @@ async function renderShelf(){
     const t=document.createElement("div");t.className="bt";t.textContent=b.title;
     const m=document.createElement("div");m.className="bm";
     const p=document.createElement("span");p.textContent=b.missing?"缺少书籍文件":(b.opened?"已读 "+Math.round((b.pct||0)*100)+"%":"未读");
+    const pre=document.createElement("button");pre.type="button";pre.className="book-preann";pre.textContent=b.fullAnnDone?"全书已批完":(Number.isInteger(b.fullAnnP)&&b.fullAnnP>0?"继续预批注":"预批注全书");pre.disabled=!!b.fullAnnDone;pre.onclick=e=>{e.stopPropagation();startFullAnnotation(b.id,false)};
     const actions=document.createElement("div");actions.className="book-actions";
     const move=document.createElement("button");move.type="button";move.textContent="移动到…";move.onclick=e=>{e.stopPropagation();openShelfMovePicker(b)};
     const x=document.createElement("button");x.type="button";x.textContent="删除";x.onclick=async e=>{e.stopPropagation();if(await deleteShelfBook(b))renderShelf()};
@@ -442,7 +443,7 @@ async function renderShelf(){
     const check=document.createElement("input");check.type="checkbox";check.checked=shelfSelected.has(b.id);
     check.onchange=()=>{if(check.checked)shelfSelected.add(b.id);else shelfSelected.delete(b.id);updateShelfSelection()};
     selectLabel.append(check,document.createTextNode("选择"));
-    m.append(p);d.append(cv,t,m,actions,selectLabel);
+    m.append(p);d.append(cv,t,m,pre,actions,selectLabel);
     d.onclick=()=>{if(shelfOrganizing)return;b.missing?alert("这本书的 EPUB 文件不在本机（备份里没有包含书籍）。请用「导入 EPUB」重新导入同一本书，笔记会自动对应。"):openBook(b.id)};
     g.append(d);
   });
@@ -496,7 +497,7 @@ $("#file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
   }catch(x){alert("导入失败（"+step+"）："+(x&&x.message||x))}};
 
 let selNote="",mems=[],exCount=0,memBusy=false,tgIdx=null,customUrl="",cur,book,rend,fullText="",total=1,pct=0,annTo=0,annP=0,lastN=0,curP=0,sp=[],paras=[],annMsg="",lastLen=0,annAbort=null,annT0=0,annTick=0,busy=false,failAt=0,ready=false,notes=[],chats=[],sel="",shown=0,fs=110,tmap={},saveT,toastT;
-let selectedQuotePi=-1;
+let selectedQuotePi=-1;let preAnnAbort=null,preAnnBookId="";
 const status=t=>$("#st2").textContent=t||"";
 const V=x=>Object.assign({称呼:S.call,书名:cur?cur.title:"",之前的批注:notes.filter(n=>n.pi<=curP).slice(-3).map(n=>n.note).join(" / ")||"（暂无）",近处批注:"",相关原文:"",记忆:memBlock("",true)},x||{});
 const unlocked=()=>notes.filter(n=>n.pct<=pct+1/total);
@@ -760,6 +761,51 @@ async function resetNotes(){
   status("已清除本书的全部批注。"+(S.auto?"自动批注会从当前位置重新开始。":"需要时可以点「"+goLabel()+"」。"));annState();check();
 }
 function stopAnn(){if(!busy)return;if(S.auto){S.auto=false;save();syncAnn()}if(annAbort)annAbort.abort()}
+async function fullMemoryBlock(bookId,title){
+  const all=await dbAll("mem"),byT=(a,b)=>(b.t||0)-(a.t||0),global=all.filter(m=>!m.bookId).sort(byT).slice(0,3).reverse(),own=all.filter(m=>m.bookId===bookId).sort(byT).slice(0,12).reverse();
+  const out=[];if(global.length)out.push("（关于"+S.call+"）\\n"+global.map(m=>"- "+m.text).join("\\n"));if(own.length)out.push("（你们共同读《"+title+"》时留下的记忆）\\n"+own.map(m=>"- "+m.text).join("\\n"));
+  return out.length?"【你们之间值得记住的事】\\n"+out.join("\\n"):"";
+}
+async function startFullAnnotation(bookId,fromStart){
+  if(preAnnAbort){alert("已有一本书正在进行全书批注，请先停止当前任务。");return}
+  const rec=await dbGet("books",bookId),file=await dbGet("files",bookId);if(!rec||!file||!file.data){alert("这本书的 EPUB 文件不在本机，暂时无法批注。");return}
+  if(!hasLLM()){alert("请先在「设置 → 用途」里选择批注用的接口和模型。");return}
+  if(fromStart){if(!confirm("从头重新批注《"+rec.title+"》？这会删除这本书现有的魈的批注，讨论记录和记忆会保留。"))return;for(const n of (await dbAll("notes")).filter(n=>n.bookId===bookId&&n.by!=="me"))await dbDel("notes",n.id);rec.fullAnnP=0;rec.fullAnnDone=false;await dbPut("books",rec)}
+  preAnnAbort=new AbortController();const signal=preAnnAbort.signal;let temp=null;
+  const fullBtn=$("#c-full");if(fullBtn)fullBtn.textContent="停止全书批注";
+  try{
+    toast("正在准备《"+rec.title+"》的全书内容……");temp=ePub(file.data.slice(0),{openAs:"binary"});await temp.ready;
+    if(file.locs)temp.locations.load(file.locs);else await temp.locations.generate(1000);
+    const ps=[],spine=temp.spine.spineItems;
+    for(const it of spine){if(signal.aborted)throw new DOMException("Stopped","AbortError");const doc=await it.load(temp.load.bind(temp));let blocks=leafBlocks(doc).map(e=>e.textContent.replace(/\\s+/g," ").trim()).filter(Boolean);if(!blocks.length)blocks=(doc.textContent||"").split(/\\n+/).map(x=>x.replace(/\\s+/g," ").trim()).filter(Boolean);blocks.forEach(x=>ps.push({text:x,section:it.index}));it.unload()}
+    if(!ps.length)throw new Error("没有读取到可批注的正文段落。");
+    let navMap={};try{const nav=await temp.loaded.navigation;(function walk(items){(items||[]).forEach(x=>{if(x.href&&x.label)navMap[normalizeEpubHref(x.href)]=String(x.label).trim();walk(x.subitems)})})(nav.toc)}catch(e){}
+    const chapterFor=pi=>{const it=spine[ps[pi].section],key=Object.keys(navMap).find(h=>hrefMatches(it.href,h));return key?navMap[key]:""};
+    const memory=await fullMemoryBlock(bookId,rec.title);let cursor=Math.max(0,Number(rec.fullAnnP)||0),added=0;
+    while(cursor<ps.length){
+      if(signal.aborted)throw new DOMException("Stopped","AbortError");
+      const existing=(await dbAll("notes")).filter(n=>n.bookId===bookId),has=new Set(existing.map(n=>n.pi));
+      while(cursor<ps.length&&has.has(cursor))cursor++;
+      if(cursor>=ps.length)break;
+      const i0=cursor,i1=Math.min(ps.length-1,i0+19),selected=[];let chars=0;
+      for(let i=i0;i<=i1;i++)if(!has.has(i)){const add=ps[i].text.length+12;if(selected.length&&chars+add>36000)break;selected.push(i);chars+=add}
+      if(!selected.length){cursor=i1+1;continue}
+      const seg=selected.map((pi,j)=>"["+(j+1)+"] "+ps[pi].text).join("\\n"),want=Math.max(3,Math.min(40,Math.round(selected.length/(DENS[S.dens]||4))));
+      const prev=existing.filter(n=>n.pi<i0).sort((a,b)=>a.pi-b.pi).slice(-3).map(n=>n.note).join(" / ")||"（暂无）";
+      const vars={称呼:S.call,书名:rec.title,原文:seg,条数:String(want),之前的批注:prev,记忆};let tpl=P("annot");if(!tpl.includes("{{原文}}"))tpl+="\\n\\n原文：\\n{{原文}}";
+      const prompt=fill(P("persona"),vars)+"\\n\\n"+fill(tplWith(tpl,vars,["记忆"]),vars)+FORMAT;
+      toast("魈正在预批注《"+rec.title+"》：第 "+(i0+1)+"–"+(selected[selected.length-1]+1)+" 段");
+      const raw=await llm("A",prompt,Math.min(7000,1500+want*200),signal),a=raw.indexOf("["),z=raw.lastIndexOf("]");if(a<0||z<a)throw new Error("模型没有返回有效的批注 JSON。");
+      const arr=JSON.parse(raw.slice(a,z+1));if(!Array.isArray(arr))throw new Error("模型返回格式不正确。");
+      const fresh=[],used=new Set();for(const it of arr){const p=Math.round(+(it&&(it.p!==undefined?it.p:it.para)));if(!it||!it.note||p<1||p>selected.length||used.has(p))continue;used.add(p);const pi=selected[p-1],text0=ps[pi].text,pc=ps.slice(0,pi).reduce((n,x)=>n+x.text.length+1,0)/Math.max(1,ps.reduce((n,x)=>n+x.text.length+1,0)),cfi=temp.locations.cfiFromPercentage(Math.min(.9999,pc));fresh.push({id:uid(),bookId,pi,pct:pc,quote:text0.length>90?text0.slice(0,90)+"……":text0,tx:text0.slice(0,12),note:String(it.note),cfi,ch:chapterFor(pi),t:Date.now()})}
+      if(!fresh.length)throw new Error("本批没有生成有效批注，进度已保留；可以稍后继续。");
+      for(const n of fresh)await dbPut("notes",n);
+      cursor=i1+1;rec.fullAnnP=cursor;rec.fullAnnDone=false;await dbPut("books",rec);added+=fresh.length;
+    }
+    rec.fullAnnP=ps.length;rec.fullAnnDone=true;await dbPut("books",rec);toast("《"+rec.title+"》全书批注完成，本次新增 "+added+" 条。");
+  }catch(e){if(e&&e.name==="AbortError")toast("《"+rec.title+"》全书批注已停止，已完成部分和进度均已保存。");else{console.error(e);toast("《"+rec.title+"》批注中断："+(e.message||e)+"；已完成部分已保存。")}}
+  finally{try{if(temp)temp.destroy()}catch(e){}preAnnAbort=null;if(fullBtn)fullBtn.textContent="继续全书批注";renderShelf()}
+}
 function syncAnn(){
   const n=S.unit==="para"?S.aheadG:S.ahead,set=(id,f)=>{const e=$("#"+id);if(e)f(e)};
   set("s-auto",e=>e.value=S.auto?"1":"0");set("s-d",e=>e.value=S.dens);set("c-from",e=>e.value=S.from);set("c-d",e=>e.value=S.dens);set("s-unit",e=>e.value=S.unit);set("s-ng",e=>e.value=S.aheadG);set("s-np",e=>e.value=S.ahead);
@@ -775,7 +821,7 @@ function initAnn(){
   $("#c-auto").onchange=e=>{S.auto=e.target.checked;upd()};
   $("#c-u").onchange=e=>{S.unit=e.target.value;upd()};
   $("#c-n").onchange=e=>{const v=Math.max(1,Math.min(S.unit==="para"?400:40,+e.target.value||1));if(S.unit==="para")S.aheadG=v;else S.ahead=v;upd()};
-  $("#c-go").onclick=()=>busy?stopAnn():annotate(true);$("#a-stop").onclick=stopAnn;
+  $("#c-go").onclick=()=>busy?stopAnn():annotate(true);$("#c-full").onclick=()=>preAnnAbort?preAnnAbort.abort():startFullAnnotation(cur.id,false);$("#c-restart").onclick=()=>startFullAnnotation(cur.id,true);$("#a-stop").onclick=stopAnn;
   syncAnn();
 }
 const toast=t=>{const e=$("#toast");e.textContent="魈："+t;e.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>e.style.display="none",7000)};
