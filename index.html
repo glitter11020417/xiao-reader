@@ -793,7 +793,7 @@ async function startFullAnnotation(bookId,fromStart){
       if(!selected.length){cursor=batchEnd+1;continue}const i1=selected[selected.length-1];
       const seg=selected.map((pi,j)=>"["+(j+1)+"] "+ps[pi].text).join("\n"),want=Math.max(3,Math.min(40,Math.round(selected.length/(DENS[S.dens]||4))));
       const prev=existing.filter(n=>n.pi<i0).sort((a,b)=>a.pi-b.pi).slice(-3).map(n=>n.note).join(" / ")||"（暂无）";
-      const vars={称呼:S.call,书名:rec.title,原文:seg,条数:String(want),之前的批注:prev,记忆};let tpl=P("annot");if(!tpl.includes("{{原文}}"))tpl+="\n\n原文：\n{{原文}}";
+      const vars={称呼:S.call,书名:rec.title,原文:seg,条数:String(want),之前的批注:prev,记忆:memory};let tpl=P("annot");if(!tpl.includes("{{原文}}"))tpl+="\n\n原文：\n{{原文}}";
       const prompt=fill(P("persona"),vars)+"\n\n"+fill(tplWith(tpl,vars,["记忆"]),vars)+FORMAT;
       toast("魈正在预批注《"+rec.title+"》：第 "+(i0+1)+"–"+(selected[selected.length-1]+1)+" 段");
       const raw=await llm("A",prompt,Math.min(7000,1500+want*200),signal),a=raw.indexOf("["),z=raw.lastIndexOf("]");if(a<0||z<a)throw new Error("模型没有返回有效的批注 JSON。");
